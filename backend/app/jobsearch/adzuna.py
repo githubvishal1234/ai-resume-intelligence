@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 15
 RESULTS_PER_PAGE = 20
-USER_AGENT = "ResumeIntelligence/1.0"
+USER_AGENT = "CorCareerAI/1.0"
 # Adzuna's site per country, for the attribution link; other countries use the .com site.
 _SITES = {
     "gb": "https://www.adzuna.co.uk",

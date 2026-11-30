@@ -534,7 +534,7 @@ def _render(
     meta_kw: dict[str, Any] = {
         "title": _safe(title),
         "author": _safe(c.contact.full_name),
-        "creator": "Resume Intelligence",
+        "creator": "CorCareer AI",
     }
 
     def paint(canvas: Canvas, _doc: BaseDocTemplate) -> None:
@@ -670,7 +670,7 @@ def render_letter(
     doc = SimpleDocTemplate(
         out, pagesize=A4, leftMargin=margin, rightMargin=margin, topMargin=margin,
         bottomMargin=margin, title=_safe(title), author=_safe(contact.full_name),
-        creator="Resume Intelligence",
+        creator="CorCareer AI",
     )  # fmt: skip
     doc.build(story)
     return out.getvalue()

@@ -73,7 +73,7 @@ def test_smtp_sender_sends_and_logs_in(settings: Settings, smtp: FakeSmtp) -> No
     )
     message = smtp.messages[0]
     assert message["To"] == "ada@example.com"
-    assert message["Subject"] == "Reset your AI Resume Intelligence password"
+    assert message["Subject"] == "Reset your CorCareer AI password"
     assert "within 30 minutes" in message.get_payload(decode=True).decode()  # type: ignore[union-attr]
     assert smtp.logins == [("mailer", "s3cret")]
 

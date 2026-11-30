@@ -134,7 +134,7 @@ def test_structured_request_and_parsed_result(
     sent = openai_server.requests[0]
     assert sent["path"] == "/v1/chat/completions"
     assert sent["auth"] == f"Bearer {KEY}"
-    assert sent["agent"] == "ResumeIntelligence/1.0"  # not urllib's default, which Groq blocks
+    assert sent["agent"] == "CorCareerAI/1.0"  # not urllib's default, which Groq blocks
     body = sent["body"]
     assert body["model"] == "gpt-test"
     assert body["max_completion_tokens"] == 200

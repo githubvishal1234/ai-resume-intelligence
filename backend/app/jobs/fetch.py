@@ -36,7 +36,7 @@ class JobExtractionFailed(AppError):
 TIMEOUT_SECONDS = 10
 MAX_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 3
-USER_AGENT = "ResumeIntelligenceJobReader/1.0 (+reads one posting a user pasted)"
+USER_AGENT = "CorCareerAIJobReader/1.0 (+reads one posting a user pasted)"
 
 
 def check_public_https(url: str) -> None:

@@ -42,7 +42,7 @@ _RETRY_STATUSES = {408, 409, 429, 500, 502, 503, 504}
 # Groq's 400 when a model's answer misses the schema. It varies by run, so asking again works.
 _RETRY_CODE = "json_validate_failed"
 # Groq sits behind Cloudflare, which answers 403 (error 1010) to urllib's default User-Agent.
-USER_AGENT = "ResumeIntelligence/1.0"
+USER_AGENT = "CorCareerAI/1.0"
 _MAX_BACKOFF_SECONDS = 10.0
 
 
