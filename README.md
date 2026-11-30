@@ -1,8 +1,8 @@
-# AI Resume Intelligence (working title)
+# CorCareer AI
 
-A resume intelligence web app. Users keep a verified **master resume**, analyze job descriptions,
+A career web app by Cortracker. Users keep a verified **master resume**, analyze job descriptions,
 see evidence-based match scores and skill gaps, and produce **tailored** resumes. Every tailored
-change is checked against the master. The product name is pending (decision D-02).
+change is checked against the master.
 
 - **Demo script:** [`DEMO.md`](DEMO.md)
 - **Phase status:** [`PHASES.md`](PHASES.md)

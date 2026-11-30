@@ -21,7 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(settings.log_level)
 
     application = FastAPI(
-        title="AI Resume Intelligence Platform API",  # working title; product name pending
+        title="CorCareer AI API",
         version="0.1.0",
         docs_url=None if settings.is_production else "/api/docs",
         redoc_url=None,

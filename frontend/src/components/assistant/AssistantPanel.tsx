@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, Loader2, MessageCircle, RotateCcw, Send, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Button } from "@/components/ui/Button";
@@ -91,7 +92,8 @@ export function AssistantPanel() {
         <span className="hidden text-label-md font-medium sm:inline" aria-hidden>Ask AI</span>
       </button>
 
-      {open ? (
+      {/* Portal: the header's backdrop blur would trap a fixed panel inside the header's layer. */}
+      {open ? createPortal(
         <section
           id={id}
           role="dialog"
@@ -208,7 +210,8 @@ export function AssistantPanel() {
               Each question sends your resume, saved jobs and applications to {provider} and uses one of today's AI requests. Nothing is saved.
             </p>
           </form>
-        </section>
+        </section>,
+        document.body,
       ) : null}
     </>
   );

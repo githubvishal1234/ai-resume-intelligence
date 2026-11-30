@@ -1,7 +1,7 @@
 [project]
 name = "resume-intel-backend"
 version = "0.1.0"
-description = "Backend for the AI Resume Intelligence Platform (product name pending company approval)"
+description = "Backend for CorCareer AI"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",

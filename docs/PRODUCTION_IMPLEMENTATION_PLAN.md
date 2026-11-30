@@ -334,7 +334,7 @@ Documentation (`docs/ARCHITECTURE.md`, `API.md`, `DATABASE.md`, `AI_ARCHITECTURE
 | ID | Decision | Status | Working assumption in this plan | Needed by |
 |---|---|---|---|---|
 | D-01 | Repository access (GitHub `owner/repo`, zip, or linked computer) | **Pending — blocks repo analysis and Phase 1** | None; no code is written without it | Before Phase 1 |
-| D-02 | Official product name | **Pending** | Keep existing names; flag inconsistencies | Before public release |
+| D-02 | Official product name | **Decided: CorCareer AI (2026-11-30)** | — | — |
 | D-03 | LLM provider / model(s) / key ownership / budget | **Decided: Groq (2026-10-13), OpenAI adapter also available** (model, key ownership and budget still open) | Provider-neutral interface; "AI not configured" state | Phase 2 verification |
 | D-04 | User model: single-org users, multi-tenant orgs, or consumer accounts; roles; SSO | **Pending** | Owner-scoped via `AccessPolicy` seam; no org tables | Before any sharing/team feature |
 | D-05 | Approved job sources (any scraping/API/partner access) | **Decided 2026-10-22** | Greenhouse, Lever and Ashby public job-board APIs; other career pages via schema.org `JobPosting`, honouring robots.txt. LinkedIn, Indeed, Naukri and similar stay paste-only (their terms forbid automated reading). | Phase 3 extension |

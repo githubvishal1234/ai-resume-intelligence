@@ -33,7 +33,6 @@ Rule: no phase starts until the previous one is stable (tests, lint, types, buil
 ## Pending company decisions (not invented; each has a configuration boundary)
 | ID | Decision | Needed by |
 |---|---|---|
-| D-02 | Official product name | Before public release |
 | D-03 | LLM provider: decided (Groq, OpenAI also supported); model, key ownership, budget still open | Turning AI on in production |
 | D-04 | User/organization model, roles, SSO | Before any sharing/team feature |
 | D-06 | Deployment target, hosting, object storage | Production launch |

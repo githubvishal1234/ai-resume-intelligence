@@ -1,4 +1,4 @@
-# How to run AI Resume Intelligence locally
+# How to run CorCareer AI locally
 
 All 18 phases in `PHASES.md` are built. This page takes you from a fresh PC to a running app.
 The app has two parts that run at the same time: the **backend** (Python API on port 8000) and
