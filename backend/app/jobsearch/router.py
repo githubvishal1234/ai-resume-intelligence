@@ -8,6 +8,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.auth.deps import CurrentAuth
 from app.core.config import Settings, get_settings
@@ -15,6 +17,7 @@ from app.core.errors import AppError
 from app.core.ratelimit import RateLimiter
 from app.jobsearch import adzuna
 from app.jobsearch.ranking import METHOD_VERSION, broaden, default_query, rank
+from app.models import Job, Resume, TailoringSession
 from app.resumes.content import ResumeContent
 from app.resumes.router import get_resume_service
 from app.resumes.service import ResumeService
@@ -46,6 +49,12 @@ class JobListingOut(BaseModel):
     missing_skills: list[str]
 
 
+class TargetJobOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    company: str | None
+
+
 class JobSearchOut(BaseModel):
     method_version: str
     provider: str
@@ -56,6 +65,8 @@ class JobSearchOut(BaseModel):
     query: JobQueryOut
     # Set when the words asked for found nothing and the search ran without level words.
     broadened_from: str | None
+    # A tailored resume searches for the job it was tailored for; this names that job.
+    target_job: TargetJobOut | None
     page: int
     total: int
     results: list[JobListingOut]
@@ -76,6 +87,10 @@ def jobs_for_resume(
         raise adzuna.JobSearchNotConfigured()
     content = ResumeContent.model_validate(version.content)
     default_what, default_where = default_query(content)
+    target = _target_job(service.db, resume)
+    if target is not None:
+        default_what = target.title
+        default_where = (target.location or "").split(",")[0].strip() or default_where
     query = JobQueryOut(
         what=(what if what is not None else default_what).strip(),
         where=(where if where is not None else default_where).strip(),
@@ -98,6 +113,11 @@ def jobs_for_resume(
         resume_version=version.version,
         query=query,
         broadened_from=broadened_from,
+        target_job=(
+            TargetJobOut(id=target.id, title=target.title, company=target.company)
+            if target is not None
+            else None
+        ),
         page=page,
         total=found.total,
         results=[
@@ -109,6 +129,17 @@ def jobs_for_resume(
             )
             for r in rank(found.listings, content)
         ],
+    )
+
+
+def _target_job(db: Session, resume: Resume) -> Job | None:
+    """The saved job a tailored resume was made for (owner-checked), or None."""
+    if resume.kind != "tailored":
+        return None
+    return db.scalar(
+        select(Job)
+        .join(TailoringSession, TailoringSession.job_id == Job.id)
+        .where(TailoringSession.result_resume_id == resume.id, Job.owner_id == resume.owner_id)
     )
 
 

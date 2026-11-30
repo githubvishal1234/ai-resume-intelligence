@@ -213,6 +213,16 @@ function Listings({ data, fetching, onPage }: { data: JobSearch; fetching: boole
   }
   return (
     <section aria-labelledby="results-title" aria-busy={fetching || undefined} className={fetching ? "opacity-60 transition-opacity" : undefined}>
+      {data.target_job ? (
+        <p className="mb-3 text-body-md text-on-surface-variant">
+          This tailored resume was made for{" "}
+          <Link to={`/jobs/${data.target_job.id}`} className="font-semibold text-primary hover:underline">
+            {data.target_job.title}
+            {data.target_job.company ? ` at ${data.target_job.company}` : ""}
+          </Link>
+          , so the search starts from that role.
+        </p>
+      ) : null}
       {data.broadened_from ? (
         <Notice tone="info" title={`No openings matched “${data.broadened_from}”`} className="mb-4">
           So this shows openings for “{data.query.what}”, without level words such as Associate or Senior. Change the keywords above to search differently.

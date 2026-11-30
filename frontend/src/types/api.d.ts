@@ -2589,6 +2589,7 @@ export interface components {
             query: components["schemas"]["JobQueryOut"];
             /** Broadened From */
             broadened_from: string | null;
+            target_job: components["schemas"]["TargetJobOut"] | null;
             /** Page */
             page: number;
             /** Total */
@@ -3797,6 +3798,18 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** TargetJobOut */
+        TargetJobOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string | null;
         };
         /** TemplateOut */
         TemplateOut: {

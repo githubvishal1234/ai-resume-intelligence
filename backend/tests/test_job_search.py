@@ -20,6 +20,7 @@ from app.resumes.content import ResumeContent
 from app.resumes.parser import parse_resume
 from tests.conftest import login_as, register
 from tests.fixtures import SAMPLE_TEXT
+from tests.test_jobs import JD
 from tests.test_resumes import import_and_confirm
 
 RESULTS: dict[str, Any] = {
@@ -190,3 +191,33 @@ def test_no_results_retries_without_level_words(
     assert seen == ["Associate GenAI Engineer", "GenAI Engineer"]
     assert body["broadened_from"] == "Associate GenAI Engineer"
     assert body["query"]["what"] == "GenAI Engineer" and len(body["results"]) == 2
+
+
+def test_tailored_resume_searches_for_its_target_job(
+    search_client: TestClient, calls: list[str]
+) -> None:
+    import_and_confirm(search_client)
+    job = search_client.post(
+        "/api/v1/jobs", json={"text": JD, "company": "Acme Analytics", "location": "Pune, India"}
+    ).json()
+    session = search_client.post("/api/v1/tailoring", json={"job_id": job["id"]}).json()
+    skills = next(c for c in session["changes"] if c["kind"] == "reorder_skills")
+    search_client.post(
+        f"/api/v1/tailoring/{session['id']}/changes/{skills['id']}/decision",
+        json={"decision": "accepted"},
+    )
+    tailored_id = search_client.post(f"/api/v1/tailoring/{session['id']}/finalize", json={}).json()[
+        "result_resume_id"
+    ]
+
+    body = search_client.get(f"/api/v1/resumes/{tailored_id}/jobs").json()
+    assert body["query"] == {"what": job["title"], "where": "Pune"}
+    assert body["target_job"] == {
+        "id": job["id"],
+        "title": job["title"],
+        "company": "Acme Analytics",
+    }
+    master_id = next(
+        r["id"] for r in search_client.get("/api/v1/resumes").json() if r["kind"] == "master"
+    )
+    assert search_client.get(f"/api/v1/resumes/{master_id}/jobs").json()["target_job"] is None

@@ -28,7 +28,7 @@ const listing = (id: string, title: string, shown: string[], missing: string[]) 
 });
 const result = (what: string, where: string, page = 1) => ({
   method_version: "jobsearch-v1", provider: "adzuna", country: "in", attribution_url: "https://www.adzuna.in",
-  resume_id: "m1", resume_version: 1, query: { what, where }, broadened_from: null as string | null, page, total: 45,
+  resume_id: "m1", resume_version: 1, query: { what, where }, broadened_from: null as string | null, target_job: null as { id: string; title: string; company: string | null } | null, page, total: 45,
   results: [listing("2", "Backend Engineer", ["Python", "PostgreSQL"], ["AWS"]), listing("1", "Data Analyst", [], ["Tableau"])],
 });
 
@@ -70,6 +70,21 @@ describe("Find Jobs", () => {
     expect(await screen.findByText("No openings matched “Associate GenAI Engineer”")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /openings for “GenAI Engineer” in Hyderabad/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Job title or keywords")).toHaveValue("GenAI Engineer");
+  });
+
+  it("searches a tailored resume by the job it was made for", async () => {
+    mockApi([
+      me, on, RESUMES, DETAIL,
+      { path: "/resumes/t1", body: { ...DETAIL.body, ...resume("t1", "tailored", "Backend at Acme") } },
+      {
+        path: "/resumes/t1/jobs?page=1",
+        body: { ...result("Senior Backend Engineer", "Pune"), resume_id: "t1", target_job: { id: "j1", title: "Senior Backend Engineer", company: "Acme" } },
+      },
+    ]);
+    renderApp("/find-jobs?resume=t1");
+    expect(await screen.findByRole("link", { name: "Senior Backend Engineer at Acme" })).toHaveAttribute("href", "/jobs/j1");
+    expect(screen.getByLabelText("Resume")).toHaveValue("t1");
+    expect(screen.getByLabelText("Job title or keywords")).toHaveValue("Senior Backend Engineer");
   });
 
   it("says when live search is not set up, and still offers LinkedIn and Naukri for the resume", async () => {
