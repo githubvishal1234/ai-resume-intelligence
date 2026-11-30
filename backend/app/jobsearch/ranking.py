@@ -17,6 +17,31 @@ from app.skills.vocabulary import find_skills
 
 METHOD_VERSION = "jobsearch-v1"
 
+# Level words narrow a search to almost nothing ("Associate GenAI Engineer" finds no ad that
+# "GenAI Engineer" finds dozens of), so a search that finds nothing is retried without them.
+_LEVELS = {
+    "associate",
+    "senior",
+    "sr",
+    "junior",
+    "jr",
+    "lead",
+    "principal",
+    "staff",
+    "head",
+    "chief",
+    "trainee",
+    "intern",
+    "fresher",
+    "entry",
+    "level",
+    "mid",
+    "i",
+    "ii",
+    "iii",
+    "iv",
+}
+
 
 @dataclass(frozen=True)
 class Ranked:
@@ -33,6 +58,12 @@ def default_query(resume: ResumeContent) -> tuple[str, str]:
     what = title or resume.contact.headline or " ".join(s.name for s in resume.skills[:3])
     where = resume.contact.location.split(",")[0]
     return " ".join(what.split())[:100], " ".join(where.split())[:100]
+
+
+def broaden(what: str) -> str:
+    """The search words without level words, or "" when that changes nothing or leaves nothing."""
+    kept = [w for w in what.split() if w.strip(".,-()").lower() not in _LEVELS]
+    return " ".join(kept) if kept and len(kept) < len(what.split()) else ""
 
 
 def rank(listings: list[Listing], resume: ResumeContent) -> list[Ranked]:

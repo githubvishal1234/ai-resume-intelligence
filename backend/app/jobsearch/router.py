@@ -14,7 +14,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.ratelimit import RateLimiter
 from app.jobsearch import adzuna
-from app.jobsearch.ranking import METHOD_VERSION, default_query, rank
+from app.jobsearch.ranking import METHOD_VERSION, broaden, default_query, rank
 from app.resumes.content import ResumeContent
 from app.resumes.router import get_resume_service
 from app.resumes.service import ResumeService
@@ -54,6 +54,8 @@ class JobSearchOut(BaseModel):
     resume_id: uuid.UUID
     resume_version: int
     query: JobQueryOut
+    # Set when the words asked for found nothing and the search ran without level words.
+    broadened_from: str | None
     page: int
     total: int
     results: list[JobListingOut]
@@ -82,6 +84,11 @@ def jobs_for_resume(
         raise NoSearchWords()
     _limiter.check(str(auth.user.id))
     found = adzuna.search(settings, query.what, query.where, page)
+    broadened_from = None
+    wider = broaden(query.what) if found.total == 0 else ""
+    if wider:
+        broadened_from, query.what = query.what, wider
+        found = adzuna.search(settings, query.what, query.where, page)
     return JobSearchOut(
         method_version=METHOD_VERSION,
         provider="adzuna",
@@ -90,6 +97,7 @@ def jobs_for_resume(
         resume_id=resume.id,
         resume_version=version.version,
         query=query,
+        broadened_from=broadened_from,
         page=page,
         total=found.total,
         results=[

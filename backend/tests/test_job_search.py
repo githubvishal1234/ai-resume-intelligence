@@ -14,7 +14,7 @@ from pydantic import SecretStr
 
 from app.core.config import Settings, get_settings
 from app.jobsearch import adzuna
-from app.jobsearch.ranking import default_query, rank
+from app.jobsearch.ranking import broaden, default_query, rank
 from app.main import create_app
 from app.resumes.content import ResumeContent
 from app.resumes.parser import parse_resume
@@ -92,6 +92,13 @@ def test_default_query_uses_latest_title_and_city() -> None:
     assert default_query(_content()) == ("Senior Software Engineer", "Bengaluru")
 
 
+def test_broaden_drops_level_words_only() -> None:
+    assert broaden("Associate GenAI Engineer") == "GenAI Engineer"
+    assert broaden("Sr. Software Engineer II") == "Software Engineer"
+    assert broaden("Data Engineer") == ""  # nothing to drop
+    assert broaden("Senior") == ""  # nothing left
+
+
 def test_parse_skips_unsafe_links_and_strips_tags() -> None:
     page = adzuna.parse(RESULTS)
     assert [item.id for item in page.listings] == ["1", "2"]
@@ -159,3 +166,27 @@ def test_another_users_resume_is_not_found(search_client: TestClient, calls: lis
     other = login_as(search_client.app, "eve@example.com")
     assert other.get(f"/api/v1/resumes/{resume['id']}/jobs").status_code == 404
     assert calls == []
+
+
+def test_no_results_retries_without_level_words(
+    search_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+
+    def fake_urlopen(request: Any, timeout: float) -> _Response:
+        what = urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)["what"][0]
+        seen.append(what)
+        return _Response(
+            json.dumps(
+                RESULTS if what == "GenAI Engineer" else {"count": 0, "results": []}
+            ).encode()
+        )
+
+    monkeypatch.setattr(adzuna.urllib.request, "urlopen", fake_urlopen)
+    resume = import_and_confirm(search_client)
+    body = search_client.get(
+        f"/api/v1/resumes/{resume['id']}/jobs", params={"what": "Associate GenAI Engineer"}
+    ).json()
+    assert seen == ["Associate GenAI Engineer", "GenAI Engineer"]
+    assert body["broadened_from"] == "Associate GenAI Engineer"
+    assert body["query"]["what"] == "GenAI Engineer" and len(body["results"]) == 2

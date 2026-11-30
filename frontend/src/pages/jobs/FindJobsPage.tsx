@@ -213,6 +213,11 @@ function Listings({ data, fetching, onPage }: { data: JobSearch; fetching: boole
   }
   return (
     <section aria-labelledby="results-title" aria-busy={fetching || undefined} className={fetching ? "opacity-60 transition-opacity" : undefined}>
+      {data.broadened_from ? (
+        <Notice tone="info" title={`No openings matched “${data.broadened_from}”`} className="mb-4">
+          So this shows openings for “{data.query.what}”, without level words such as Associate or Senior. Change the keywords above to search differently.
+        </Notice>
+      ) : null}
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="results-title" className="font-display text-headline-sm text-on-surface">
           <span className="tnum">{data.total.toLocaleString()}</span> openings for “{data.query.what}”{data.query.where ? ` in ${data.query.where}` : ""}

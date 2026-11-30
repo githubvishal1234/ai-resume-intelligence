@@ -2587,6 +2587,8 @@ export interface components {
             /** Resume Version */
             resume_version: number;
             query: components["schemas"]["JobQueryOut"];
+            /** Broadened From */
+            broadened_from: string | null;
             /** Page */
             page: number;
             /** Total */
