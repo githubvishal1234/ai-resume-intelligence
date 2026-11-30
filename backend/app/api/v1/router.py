@@ -5,6 +5,7 @@ from app.ai.router import router as ai_router
 from app.api.v1 import health, system
 from app.applications.router import notifications_router
 from app.applications.router import router as applications_router
+from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
 from app.billing.router import router as billing_router
 from app.coverletters.router import router as coverletters_router
@@ -35,6 +36,7 @@ api_router.include_router(applications_router)
 api_router.include_router(notifications_router)
 api_router.include_router(interview_router)
 api_router.include_router(ai_router)
+api_router.include_router(assistant_router)
 api_router.include_router(billing_router)
 api_router.include_router(insights_router)
 api_router.include_router(proofs_router)

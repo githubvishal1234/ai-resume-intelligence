@@ -1,6 +1,7 @@
 import { Menu } from "lucide-react";
 import { useState } from "react";
 import { Outlet, ScrollRestoration, useLocation, useNavigation } from "react-router-dom";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { useSession } from "@/hooks/useSession";
 import { AccountMenu } from "./AccountMenu";
 import { BrandMark, BrandIcon } from "./BrandMark";
@@ -74,6 +75,7 @@ export function AppShell() {
         </main>
       </div>
 
+      <AssistantPanel />
       <MobileTabBar />
     </div>
   );
