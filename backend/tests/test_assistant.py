@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.ai.provider import LLMCapabilities, LLMMessage, LLMProvider, LLMUsage, StructuredResult
 from app.ai.registry import register_provider, unregister_provider
-from app.assistant.router import Link, safe_links
+from app.assistant.router import Link, clean_reply, safe_links
 from app.core.config import Settings, get_settings
 from tests.conftest import login_as
 from tests.test_jobs import JD
@@ -68,6 +68,15 @@ def test_safe_links_keep_only_real_pages_of_this_user() -> None:
     ]
     kept = [lk.path for lk in safe_links(links, {mine})]
     assert kept == [f"/jobs/{mine}/match", "/find-jobs", f"/apply?job={mine}"]
+
+
+def test_ids_never_show_in_the_reply_text() -> None:
+    job = "28ff4084-22ed-4386-9bce-1a7d13358679"
+    assert clean_reply(f"- Backend role (job ID {job}): missing Django.") == (
+        "- Backend role: missing Django."
+    )
+    assert clean_reply(f"Edit it at /resumes/{job}/edit today.") == "Edit it at today."
+    assert clean_reply("Open Find Jobs (page /find-jobs).") == "Open Find Jobs (page /find-jobs)."
 
 
 def test_answers_from_the_users_own_data(user_client: TestClient, fake_ai: None) -> None:
