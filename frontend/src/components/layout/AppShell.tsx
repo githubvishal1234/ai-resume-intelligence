@@ -60,6 +60,7 @@ export function AppShell() {
           <GlobalSearch />
 
           <div className="flex items-center gap-1 md:ml-auto">
+            <AssistantPanel />
             <ThemeToggle />
             <NotificationBell />
             {user ? <AccountMenu user={user} /> : null}
@@ -75,7 +76,6 @@ export function AppShell() {
         </main>
       </div>
 
-      <AssistantPanel />
       <MobileTabBar />
     </div>
   );

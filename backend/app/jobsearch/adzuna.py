@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -66,6 +67,10 @@ class Listing:
 class Page:
     total: int
     listings: list[Listing]
+
+
+JobType = Literal["full_time", "part_time", "contract", "permanent"]
+WorkMode = Literal["remote", "hybrid", "onsite"]
 
 
 def configured(settings: Settings) -> bool:
@@ -130,7 +135,14 @@ def parse(payload: object) -> Page:
     return Page(total=total if isinstance(total, int) else len(listings), listings=listings)
 
 
-def search(settings: Settings, what: str, where: str, page: int) -> Page:
+def search(
+    settings: Settings,
+    what: str,
+    where: str,
+    page: int,
+    job_type: JobType | None = None,
+    work_mode: WorkMode | None = None,
+) -> Page:
     if not configured(settings) or settings.adzuna_app_key is None:
         raise JobSearchNotConfigured()
     query = {
@@ -142,6 +154,14 @@ def search(settings: Settings, what: str, where: str, page: int) -> Page:
     }
     if where:
         query["where"] = where
+    if job_type:
+        query[job_type] = 1  # Adzuna's own flags: full_time=1, part_time=1, contract=1, ...
+    # Adzuna has no work-mode filter, so it is a word every listing must (or must not) contain.
+    # ponytail: keyword match misses "work from home" wording; use a real filter if Adzuna adds one.
+    if work_mode == "onsite":
+        query["what_exclude"] = "remote hybrid"
+    elif work_mode:
+        query["what_and"] = work_mode
     country = urllib.parse.quote(settings.adzuna_country, safe="")
     base = settings.adzuna_api_base.rstrip("/")
     url = f"{base}/jobs/{country}/search/{page}?{urllib.parse.urlencode(query)}"

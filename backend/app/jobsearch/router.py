@@ -81,6 +81,8 @@ def jobs_for_resume(
     what: Annotated[str | None, Query(max_length=100)] = None,
     where: Annotated[str | None, Query(max_length=100)] = None,
     page: Annotated[int, Query(ge=1, le=10)] = 1,
+    job_type: adzuna.JobType | None = None,
+    work_mode: adzuna.WorkMode | None = None,
 ) -> JobSearchOut:
     resume, version = service.get(resume_id)  # 404 for another user's resume
     if not adzuna.configured(settings):
@@ -98,12 +100,12 @@ def jobs_for_resume(
     if not query.what:
         raise NoSearchWords()
     _limiter.check(str(auth.user.id))
-    found = adzuna.search(settings, query.what, query.where, page)
+    found = adzuna.search(settings, query.what, query.where, page, job_type, work_mode)
     broadened_from = None
     wider = broaden(query.what) if found.total == 0 else ""
     if wider:
         broadened_from, query.what = query.what, wider
-        found = adzuna.search(settings, query.what, query.where, page)
+        found = adzuna.search(settings, query.what, query.where, page, job_type, work_mode)
     return JobSearchOut(
         method_version=METHOD_VERSION,
         provider="adzuna",

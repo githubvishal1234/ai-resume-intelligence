@@ -5174,6 +5174,8 @@ export interface operations {
                 what?: string | null;
                 where?: string | null;
                 page?: number;
+                job_type?: ("full_time" | "part_time" | "contract" | "permanent") | null;
+                work_mode?: ("remote" | "hybrid" | "onsite") | null;
             };
             header?: never;
             path: {

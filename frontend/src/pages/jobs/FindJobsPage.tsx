@@ -10,7 +10,7 @@ import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading, Skeleton } from "@/components/ui/States";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useResume, useResumeList } from "@/hooks/useResumes";
-import { defaultQuery, linkedInUrl, naukriUrl, type JobQuery } from "@/lib/jobSites";
+import { defaultQuery, JOB_SITES, JOB_TYPES, WORK_MODES, type JobQuery, type JobType, type WorkMode } from "@/lib/jobSites";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
 import { jobSearchService, type JobListing, type JobSearch } from "@/services/jobSearchService";
 
@@ -80,6 +80,8 @@ export function FindJobsPage() {
         resumeId={chosen.id}
         what={params.get("what") ?? undefined}
         where={params.get("where") ?? undefined}
+        type={JOB_TYPES.find(([v]) => v === params.get("type"))?.[0]}
+        mode={WORK_MODES.find(([v]) => v === params.get("mode"))?.[0]}
         page={Math.min(MAX_PAGE, Math.max(1, Number(params.get("page")) || 1))}
         onChange={update}
       />
@@ -93,6 +95,8 @@ function Results({
   resumeId,
   what,
   where,
+  type,
+  mode,
   page,
   onChange,
 }: {
@@ -101,12 +105,14 @@ function Results({
   resumeId: string;
   what: string | undefined;
   where: string | undefined;
+  type: JobType | undefined;
+  mode: WorkMode | undefined;
   page: number;
   onChange: (next: Record<string, string | null>) => void;
 }) {
   const search = useQuery({
-    queryKey: ["job-search", resumeId, what ?? null, where ?? null, page],
-    queryFn: () => jobSearchService.search({ resumeId, what, where, page }),
+    queryKey: ["job-search", resumeId, what ?? null, where ?? null, type ?? null, mode ?? null, page],
+    queryFn: () => jobSearchService.search({ resumeId, what, where, type, mode, page }),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
     enabled: live,
@@ -147,8 +153,31 @@ function Results({
               Search
             </Button>
           ) : null}
+          {/* Filters apply at once; the words wait for Search. */}
+          <div className="flex flex-wrap gap-4 md:col-span-4">
+            <Field label="Job type">
+              {({ id }) => (
+                <Select id={id} value={type ?? ""} onChange={(e) => onChange({ type: e.target.value || null, page: null })}>
+                  <option value="">Any</option>
+                  {JOB_TYPES.map(([v, label]) => (
+                    <option key={v} value={v}>{label}</option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Work mode">
+              {({ id }) => (
+                <Select id={id} value={mode ?? ""} onChange={(e) => onChange({ mode: e.target.value || null, page: null })}>
+                  <option value="">Any</option>
+                  {WORK_MODES.map(([v, label]) => (
+                    <option key={v} value={v}>{label}</option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </div>
         </form>
-        <JobSiteLinks query={shown} />
+        <JobSiteLinks query={{ ...shown, type, mode }} />
       </Card>
 
       {!live ? (
@@ -173,13 +202,10 @@ function Results({
   );
 }
 
-/** LinkedIn and Naukri searches for the same words, opened on their own sites (never read by the app). */
+/** The same search on other job sites, opened on their own sites (never read by the app). */
 function JobSiteLinks({ query }: { query: JobQuery }) {
   const ready = query.what.trim().length > 0;
-  const sites = [
-    { name: "LinkedIn", url: linkedInUrl(query) },
-    { name: "Naukri", url: naukriUrl(query) },
-  ];
+  const sites = JOB_SITES.map((site) => ({ name: site.name, url: site.url(query) }));
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
       <span className="text-body-sm text-on-surface-variant">Also search on</span>
@@ -207,7 +233,7 @@ function Listings({ data, fetching, onPage }: { data: JobSearch; fetching: boole
       <EmptyState
         icon={<SearchX aria-hidden />}
         title="No openings found"
-        description={`Nothing matched "${data.query.what}"${data.query.where ? ` in ${data.query.where}` : ""}. Try a broader title, or clear the location.`}
+        description={`Nothing matched "${data.query.what}"${data.query.where ? ` in ${data.query.where}` : ""}. Try a broader title, or clear the location and filters.`}
       />
     );
   }

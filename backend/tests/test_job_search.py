@@ -136,6 +136,18 @@ def test_query_can_be_changed(search_client: TestClient, calls: list[str]) -> No
     )
     assert response.status_code == 200
     assert "/search/2?" in calls[0] and "where=" not in calls[0]
+    filtered = search_client.get(
+        f"/api/v1/resumes/{resume['id']}/jobs",
+        params={"what": "data engineer", "job_type": "full_time", "work_mode": "remote"},
+    )
+    assert filtered.status_code == 200
+    sent = urllib.parse.parse_qs(urllib.parse.urlsplit(calls[-1]).query)
+    assert sent["full_time"] == ["1"] and sent["what_and"] == ["remote"]
+    search_client.get(f"/api/v1/resumes/{resume['id']}/jobs", params={"work_mode": "onsite"})
+    sent = urllib.parse.parse_qs(urllib.parse.urlsplit(calls[-1]).query)
+    assert sent["what_exclude"] == ["remote hybrid"] and "full_time" not in sent
+    bad = search_client.get(f"/api/v1/resumes/{resume['id']}/jobs", params={"job_type": "x"})
+    assert bad.status_code == 422
     blank = search_client.get(f"/api/v1/resumes/{resume['id']}/jobs", params={"what": " "})
     assert blank.status_code == 422 and blank.json()["code"] == "JOB_SEARCH_NO_QUERY"
 

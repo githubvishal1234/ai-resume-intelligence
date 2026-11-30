@@ -64,6 +64,24 @@ describe("Find Jobs", () => {
     expect(calls.some((c) => c.path === "/resumes/m1/jobs?page=1&what=data+engineer&where=")).toBe(true);
   });
 
+  it("filters by job type and work mode at once, on the job sites too", async () => {
+    const { calls } = mockApi([
+      me, on, RESUMES, DETAIL,
+      { path: "/resumes/m1/jobs?page=1", body: result("Senior Software Engineer", "Bengaluru") },
+      { path: "/resumes/m1/jobs?page=1&job_type=full_time", body: result("Senior Software Engineer", "Bengaluru") },
+      { path: "/resumes/m1/jobs?page=1&job_type=full_time&work_mode=remote", body: result("Senior Software Engineer", "Bengaluru") },
+    ]);
+    const { router } = renderApp("/find-jobs");
+    await screen.findByRole("heading", { name: /45 openings/ });
+    await userEvent.selectOptions(screen.getByLabelText("Job type"), "Full time");
+    await userEvent.selectOptions(screen.getByLabelText("Work mode"), "Remote");
+    expect(router.state.location.search).toContain("type=full_time");
+    expect(router.state.location.search).toContain("mode=remote");
+    await screen.findByRole("heading", { name: /45 openings/ });
+    expect(calls.some((c) => c.path === "/resumes/m1/jobs?page=1&job_type=full_time&work_mode=remote")).toBe(true);
+    expect(screen.getByRole("link", { name: /LinkedIn/ }).getAttribute("href")).toContain("f_JT=F&f_WT=2");
+  });
+
   it("says when the search was widened because the exact title found nothing", async () => {
     mockApi([me, on, RESUMES, DETAIL, { path: "/resumes/m1/jobs?page=1", body: { ...result("GenAI Engineer", "Hyderabad"), broadened_from: "Associate GenAI Engineer" } }]);
     renderApp("/find-jobs");

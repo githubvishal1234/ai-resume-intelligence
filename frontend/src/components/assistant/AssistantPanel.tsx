@@ -74,18 +74,21 @@ export function AssistantPanel() {
 
   return (
     <>
+      {/* In the header, not floating: a floating button covers the buttons at the page's corner. */}
       <button
         type="button"
+        aria-label="Ask the assistant"
+        title="Ask the assistant"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "fixed bottom-20 right-4 z-30 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-4 text-label-md font-semibold text-on-primary shadow-level-3 transition-transform hover:scale-[1.03] md:bottom-6 md:right-6",
-          open && "max-sm:hidden",
+          "inline-flex items-center gap-1.5 rounded-control p-2 text-on-surface-variant transition-colors hover:bg-surface-container-low hover:text-on-surface sm:px-2.5",
+          open && "bg-surface-container-low text-on-surface",
         )}
       >
-        {open ? <X className="size-4" aria-hidden /> : <MessageCircle className="size-4" aria-hidden />}
-        {open ? "Close assistant" : "Ask the assistant"}
+        <MessageCircle className="size-[18px]" aria-hidden />
+        <span className="hidden text-label-md font-medium sm:inline" aria-hidden>Ask AI</span>
       </button>
 
       {open ? (
@@ -93,7 +96,7 @@ export function AssistantPanel() {
           id={id}
           role="dialog"
           aria-label="Career assistant"
-          className="fixed inset-x-0 bottom-0 top-14 z-40 flex animate-menu flex-col border-hairline bg-surface-container-lowest shadow-level-3 sm:inset-x-auto sm:bottom-20 sm:right-6 sm:top-auto sm:h-[min(600px,calc(100dvh-7rem))] sm:w-[400px] sm:rounded-card sm:border"
+          className="fixed inset-x-0 bottom-0 top-14 z-40 flex origin-top-right animate-menu flex-col border-hairline bg-surface-container-lowest shadow-level-3 sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-16 sm:h-[min(600px,calc(100dvh-5rem))] sm:w-[400px] sm:rounded-card sm:border"
         >
           <header className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
             <div className="min-w-0">
