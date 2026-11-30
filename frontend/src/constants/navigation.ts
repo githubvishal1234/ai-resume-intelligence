@@ -2,6 +2,8 @@ import {
   BarChart3,
   BookOpen,
   BriefcaseBusiness,
+  Compass,
+  Send,
   FileSignature,
   FileText,
   GitCompareArrows,
@@ -56,6 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "job",
     label: "2 · A job",
     items: [
+      { id: "find-jobs", label: "Find Jobs", icon: Compass, to: "/find-jobs", phase: 24, phaseNote: "Job search" },
       { id: "job-analyzer", label: "Job Analyzer", icon: Telescope, to: "/jobs", phase: 3, phaseNote: "Job Intelligence" },
       { id: "job-match", label: "Job Match", icon: GitCompareArrows, to: "/match", phase: 4, phaseNote: "Matching" },
       { id: "tailor", label: "Tailor Resume", shortLabel: "Tailor", icon: Sparkles, to: "/tailor", phase: 5, phaseNote: "Tailoring" },
@@ -65,6 +68,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "apply",
     label: "3 · Apply",
     items: [
+      { id: "apply-assist", label: "Apply Assist", icon: Send, to: "/apply", phase: 25, phaseNote: "Apply Assist" },
       { id: "cover-letters", label: "Cover Letters", icon: FileSignature, to: "/cover-letters", phase: 22, phaseNote: "Builders" },
       { id: "applications", label: "Applications", icon: BriefcaseBusiness, to: "/applications", phase: 7, phaseNote: "Applications" },
       { id: "interview", label: "Interview Prep", icon: MessagesSquare, to: "/interview", phase: 8, phaseNote: "Interview" },

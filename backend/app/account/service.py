@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -67,6 +68,14 @@ class AccountService:
         self._audit("account.profile_updated", "success")
         self.db.commit()
         return self.user
+
+    def apply_answers(self) -> list[dict[str, Any]]:
+        return list(self.user.apply_answers or [])
+
+    def save_apply_answers(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        self.user.apply_answers = items
+        self.db.commit()
+        return items
 
     def change_password(self, current: str, new: str) -> int:
         """Change the password and sign out every other browser. Returns how many were."""

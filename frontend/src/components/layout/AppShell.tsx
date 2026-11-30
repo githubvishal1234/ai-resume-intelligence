@@ -1,6 +1,7 @@
 import { Menu } from "lucide-react";
 import { useState } from "react";
 import { Outlet, ScrollRestoration, useLocation, useNavigation } from "react-router-dom";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { useSession } from "@/hooks/useSession";
 import { AccountMenu } from "./AccountMenu";
 import { BrandMark, BrandIcon } from "./BrandMark";
@@ -59,6 +60,7 @@ export function AppShell() {
           <GlobalSearch />
 
           <div className="flex items-center gap-1 md:ml-auto">
+            <AssistantPanel />
             <ThemeToggle />
             <NotificationBell />
             {user ? <AccountMenu user={user} /> : null}

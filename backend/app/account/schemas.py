@@ -37,6 +37,17 @@ class SignInOut(BaseModel):
     current: bool
 
 
+class ApplyAnswer(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    value: str = Field(max_length=2000)
+
+
+class ApplyAnswers(BaseModel):
+    """Answers reused on application forms: notice period, expected salary, links, ..."""
+
+    items: list[ApplyAnswer] = Field(default_factory=list, max_length=30)
+
+
 class RevokedOut(BaseModel):
     revoked: int
 

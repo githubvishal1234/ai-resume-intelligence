@@ -1,7 +1,7 @@
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Check, CheckCheck, PenLine, Plus, Sparkles, Target, Trash2, X } from "lucide-react";
 import { useId, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ResumeView } from "@/components/resume/ResumeView";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -615,6 +615,9 @@ function OrderedList({ values, moved }: { values: string[]; moved?: boolean[] })
 
 function Finish({ session: s, accepted }: { session: Session; accepted: number }) {
   const finalize = useFinalize(s.id);
+  // Started from Apply Assist: go back there once the tailored resume exists.
+  const next = useSearchParams()[0].get("next");
+  const back = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
   const discard = useDiscardTailoring(s.id);
   const acceptClean = useAcceptClean(s.id);
   const clean = s.changes.filter((c) => c.decision === "pending" && !c.flags.length && c.kind !== "add_job_skills").length;
@@ -640,7 +643,8 @@ function Finish({ session: s, accepted }: { session: Session; accepted: number }
           onClick={() =>
             finalize.mutate(title.trim() || undefined, {
               onSuccess: (done) =>
-                done.result_resume_id && navigate(`/resumes/${done.result_resume_id}`, { state: { created: true } }),
+                done.result_resume_id &&
+                (back ? navigate(back) : navigate(`/resumes/${done.result_resume_id}`, { state: { created: true } })),
             })
           }
         >
