@@ -1,6 +1,6 @@
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BriefcaseBusiness, GitCompareArrows, PenLine, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { BriefcaseBusiness, GitCompareArrows, PenLine, RefreshCw, Sparkles, Trash2, Send } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
@@ -50,6 +50,9 @@ export function JobDetailPage() {
           <>
             <ButtonLink to={`/jobs/${j.id}/match`} variant="primary">
               <GitCompareArrows className="size-4" aria-hidden /> Match my resume
+            </ButtonLink>
+            <ButtonLink to={`/apply?job=${j.id}`}>
+              <Send className="size-4" aria-hidden /> Apply Assist
             </ButtonLink>
             <ButtonLink to={`/tailor?job=${j.id}`}>
               <Sparkles className="size-4" aria-hidden /> Tailor

@@ -3,6 +3,7 @@ import {
   BookOpen,
   BriefcaseBusiness,
   Compass,
+  Send,
   FileSignature,
   FileText,
   GitCompareArrows,
@@ -67,6 +68,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "apply",
     label: "3 · Apply",
     items: [
+      { id: "apply-assist", label: "Apply Assist", icon: Send, to: "/apply", phase: 25, phaseNote: "Apply Assist" },
       { id: "cover-letters", label: "Cover Letters", icon: FileSignature, to: "/cover-letters", phase: 22, phaseNote: "Builders" },
       { id: "applications", label: "Applications", icon: BriefcaseBusiness, to: "/applications", phase: 7, phaseNote: "Applications" },
       { id: "interview", label: "Interview Prep", icon: MessagesSquare, to: "/interview", phase: 8, phaseNote: "Interview" },

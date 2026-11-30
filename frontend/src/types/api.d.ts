@@ -186,6 +186,24 @@ export interface paths {
         patch: operations["update_profile_api_v1_account_patch"];
         trace?: never;
     };
+    "/api/v1/account/apply-answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Apply Answers */
+        get: operations["get_apply_answers_api_v1_account_apply_answers_get"];
+        /** Put Apply Answers */
+        put: operations["put_apply_answers_api_v1_account_apply_answers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/password": {
         parameters: {
             query?: never;
@@ -1821,6 +1839,21 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ApplyAnswer */
+        ApplyAnswer: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * ApplyAnswers
+         * @description Answers reused on application forms: notice period, expected salary, links, ...
+         */
+        ApplyAnswers: {
+            /** Items */
+            items?: components["schemas"]["ApplyAnswer"][];
         };
         /** AtsCheck */
         AtsCheck: {
@@ -4228,6 +4261,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_apply_answers_api_v1_account_apply_answers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyAnswers"];
+                };
+            };
+        };
+    };
+    put_apply_answers_api_v1_account_apply_answers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyAnswers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyAnswers"];
                 };
             };
             /** @description Validation Error */

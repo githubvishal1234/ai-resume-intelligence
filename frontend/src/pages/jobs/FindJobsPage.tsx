@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ExternalLink, Search, SearchX } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Search, SearchX, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
@@ -237,7 +237,7 @@ function Listings({ data, fetching, onPage }: { data: JobSearch; fetching: boole
       <ul className="space-y-3">
         {data.results.map((item) => (
           <li key={item.id}>
-            <Listing item={item} country={data.country} attribution={data.attribution_url} />
+            <Listing item={item} country={data.country} attribution={data.attribution_url} resumeId={data.resume_id} />
           </li>
         ))}
       </ul>
@@ -269,7 +269,8 @@ function SkillRow({ label, skills, tone }: { label: string; skills: string[]; to
   );
 }
 
-function Listing({ item, country, attribution }: { item: JobListing; country: string; attribution: string }) {
+function Listing({ item, country, attribution, resumeId }: { item: JobListing; country: string; attribution: string; resumeId: string }) {
+  const assist = new URLSearchParams({ title: item.title, company: item.company ?? "", location: item.location ?? "", url: item.url, resume: resumeId });
   const pay = salary(item, country);
   return (
     <Card className="lift">
@@ -300,7 +301,10 @@ function Listing({ item, country, attribution }: { item: JobListing; country: st
         <SkillRow label="Listed only" skills={item.listed_skills} tone="neutral" />
         <SkillRow label="Not on your resume" skills={item.missing_skills} tone="missing" />
       </div>
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap gap-2">
+        <ButtonLink to={`/apply?${assist}`} variant="primary" size="sm">
+          <Send className="size-4" aria-hidden /> Apply Assist
+        </ButtonLink>
         <a href={item.url} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "sm")}>
           View posting <ExternalLink className="size-4" aria-hidden />
           <span className="sr-only"> (opens in a new tab)</span>

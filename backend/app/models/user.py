@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Unicode, UnicodeText, Uuid, text
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Unicode, UnicodeText, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -29,6 +29,9 @@ class User(TimestampMixin, Base):
     display_name: Mapped[str] = mapped_column(Unicode(120), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("1"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Answers the user reuses on application forms (Apply Assist): [{label, value}, ...].
+    # Deferred: loaded only when read, so every request that loads a user doesn't carry it.
+    apply_answers: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, deferred=True)
 
     sessions: Mapped[list[UserSession]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True

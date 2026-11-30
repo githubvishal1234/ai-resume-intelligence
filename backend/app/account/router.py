@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.account.photo import MAX_PHOTO_BYTES, load_photo, normalise, photo_key
 from app.account.schemas import (
     AccountDelete,
+    ApplyAnswers,
     PasswordChange,
     ProfileUpdate,
     ProWaitlistOut,
@@ -48,6 +49,17 @@ Service = Annotated[AccountService, Depends(get_account_service)]
 @router.patch("", response_model=UserOut)
 def update_profile(body: ProfileUpdate, service: Service) -> UserOut:
     return UserOut.model_validate(service.update_profile(body.display_name))
+
+
+@router.get("/apply-answers", response_model=ApplyAnswers)
+def get_apply_answers(service: Service) -> ApplyAnswers:
+    return ApplyAnswers.model_validate({"items": service.apply_answers()})
+
+
+@router.put("/apply-answers", response_model=ApplyAnswers)
+def put_apply_answers(body: ApplyAnswers, service: Service) -> ApplyAnswers:
+    items = [a.model_dump() for a in body.items if a.value.strip()]
+    return ApplyAnswers.model_validate({"items": service.save_apply_answers(items)})
 
 
 @router.post("/password", response_model=RevokedOut)

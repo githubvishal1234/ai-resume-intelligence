@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { accountService, type PasswordChangeInput } from "@/services/accountService";
+import { accountService, type ApplyAnswer, type PasswordChangeInput } from "@/services/accountService";
 import type { SessionInfo } from "@/services/authService";
 import { SESSION_KEY, signOutLocally } from "./useSession";
 
@@ -62,5 +62,20 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: (password: string) => accountService.deleteAccount(password),
     onSuccess: () => signOutLocally(client),
+  });
+}
+
+const APPLY_ANSWERS_KEY = ["account", "apply-answers"] as const;
+
+/** Answers the user reuses on application forms (Apply Assist). */
+export function useApplyAnswers() {
+  return useQuery({ queryKey: APPLY_ANSWERS_KEY, queryFn: accountService.applyAnswers });
+}
+
+export function useSaveApplyAnswers() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (items: ApplyAnswer[]) => accountService.saveApplyAnswers(items),
+    onSuccess: (items) => client.setQueryData(APPLY_ANSWERS_KEY, items),
   });
 }
