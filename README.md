@@ -4,6 +4,7 @@ A resume intelligence web app. Users keep a verified **master resume**, analyze 
 see evidence-based match scores and skill gaps, and produce **tailored** resumes. Every tailored
 change is checked against the master. The product name is pending (decision D-02).
 
+- **Demo script:** [`DEMO.md`](DEMO.md)
 - **Phase status:** [`PHASES.md`](PHASES.md)
 - **Architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Security notes:** [`docs/SECURITY.md`](docs/SECURITY.md)
