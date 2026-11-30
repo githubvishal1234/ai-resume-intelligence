@@ -9,7 +9,8 @@ import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading, Skeleton } from "@/components/ui/States";
 import { useCapabilities } from "@/hooks/useCapabilities";
-import { useResumeList } from "@/hooks/useResumes";
+import { useResume, useResumeList } from "@/hooks/useResumes";
+import { defaultQuery, linkedInUrl, naukriUrl, type JobQuery } from "@/lib/jobSites";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
 import { jobSearchService, type JobListing, type JobSearch } from "@/services/jobSearchService";
 
@@ -46,18 +47,6 @@ export function FindJobsPage() {
       description="Live openings for one of your resumes, ranked by the skills your resume already backs up."
     />
   );
-  if (!caps.data?.job_search.configured) {
-    return (
-      <div>
-        {header}
-        <Notice tone="info" title="Live job search isn't set up yet">
-          This deployment has no job-search key. An administrator adds an Adzuna app id and key (ADZUNA_APP_ID and ADZUNA_APP_KEY), then
-          this page lists openings for your resume. Meanwhile, paste a posting into the{" "}
-          <Link to="/jobs/new" className="font-semibold underline">Job Analyzer</Link> to match it.
-        </Notice>
-      </div>
-    );
-  }
   if (usable.length === 0) {
     return (
       <div>
@@ -86,6 +75,7 @@ export function FindJobsPage() {
       {header}
       <Results
         key={chosen.id}
+        live={Boolean(caps.data?.job_search.configured)}
         resumes={usable.map((r) => ({ id: r.id, label: `${r.kind === "master" ? "Master" : "Tailored"}: ${r.title}` }))}
         resumeId={chosen.id}
         what={params.get("what") ?? undefined}
@@ -98,6 +88,7 @@ export function FindJobsPage() {
 }
 
 function Results({
+  live,
   resumes,
   resumeId,
   what,
@@ -105,6 +96,7 @@ function Results({
   page,
   onChange,
 }: {
+  live: boolean;
   resumes: { id: string; label: string }[];
   resumeId: string;
   what: string | undefined;
@@ -117,10 +109,13 @@ function Results({
     queryFn: () => jobSearchService.search({ resumeId, what, where, page }),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
+    enabled: live,
   });
-  // The boxes start from the resume's own words, once the first answer says what they were.
-  const [draft, setDraft] = useState<{ what: string; where: string } | null>(null);
-  const shown = draft ?? (search.data ? search.data.query : { what: what ?? "", where: where ?? "" });
+  // The boxes start from the resume's own words (the address bar wins once a search was run).
+  const resume = useResume(resumeId);
+  const fromResume = resume.data ? defaultQuery(resume.data.content) : { what: "", where: "" };
+  const [draft, setDraft] = useState<JobQuery | null>(null);
+  const shown = draft ?? search.data?.query ?? { what: what ?? fromResume.what, where: where ?? fromResume.where };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -147,13 +142,22 @@ function Results({
           <Field label="Location">
             {({ id }) => <Input id={id} value={shown.where} maxLength={100} placeholder="Anywhere" onChange={(e) => setDraft({ ...shown, where: e.target.value })} />}
           </Field>
-          <Button type="submit" icon={<Search className="size-4" aria-hidden />} disabledReason={shown.what.trim() ? undefined : "Add a job title or keywords."}>
-            Search
-          </Button>
+          {live ? (
+            <Button type="submit" icon={<Search className="size-4" aria-hidden />} disabledReason={shown.what.trim() ? undefined : "Add a job title or keywords."}>
+              Search
+            </Button>
+          ) : null}
         </form>
+        <JobSiteLinks query={shown} />
       </Card>
 
-      {search.isPending ? (
+      {!live ? (
+        <Notice tone="info" title="Live job search isn't set up yet">
+          This deployment has no job-search key. An administrator adds an Adzuna app id and key (ADZUNA_APP_ID and ADZUNA_APP_KEY), then
+          this page lists openings for your resume. Meanwhile, search LinkedIn or Naukri above and paste a posting into the{" "}
+          <Link to="/jobs/new" className="font-semibold underline">Job Analyzer</Link> to match it.
+        </Notice>
+      ) : search.isPending ? (
         <div role="status" aria-live="polite" className="space-y-3">
           <span className="sr-only">Searching openings…</span>
           <Skeleton className="h-32 w-full" />
@@ -165,6 +169,33 @@ function Results({
       ) : (
         <Listings data={search.data} fetching={search.isFetching} onPage={(p) => onChange({ page: String(p) })} />
       )}
+    </div>
+  );
+}
+
+/** LinkedIn and Naukri searches for the same words, opened on their own sites (never read by the app). */
+function JobSiteLinks({ query }: { query: JobQuery }) {
+  const ready = query.what.trim().length > 0;
+  const sites = [
+    { name: "LinkedIn", url: linkedInUrl(query) },
+    { name: "Naukri", url: naukriUrl(query) },
+  ];
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+      <span className="text-body-sm text-on-surface-variant">Also search on</span>
+      {sites.map((site) =>
+        ready ? (
+          <a key={site.name} href={site.url} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "sm")}>
+            {site.name} <ExternalLink className="size-3.5" aria-hidden />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        ) : (
+          <Button key={site.name} variant="secondary" size="sm" disabledReason="Add a job title or keywords.">
+            {site.name}
+          </Button>
+        ),
+      )}
+      <span className="text-body-sm text-on-surface-variant">· found one? paste it into the <Link to="/jobs/new" className="font-semibold text-primary hover:underline">Job Analyzer</Link> to match it.</span>
     </div>
   );
 }

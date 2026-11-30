@@ -9,6 +9,17 @@ const off = { path: "/system/capabilities", body: { ...CAPS, job_search: { confi
 const resume = (id: string, kind: "master" | "tailored", title: string) => ({
   id, kind, status: "active", title, current_version: 1, master_resume_id: null, created_at: "2026-11-01T05:00:00Z", updated_at: "2026-11-01T05:00:00Z",
 });
+const DETAIL = {
+  path: "/resumes/m1",
+  body: {
+    ...resume("m1", "master", "Master resume"),
+    content: {
+      contact: { full_name: "Ada", headline: "", email: "", phone: "", location: "Bengaluru, India", links: [] },
+      summary: "", experience: [{ id: "e1", title: "Senior Software Engineer", company: "Acme", location: "", start_date: "", end_date: "", current: true, bullets: [] }],
+      education: [], skills: [], projects: [], certifications: [], other: [], section_order: [],
+    },
+  },
+};
 const RESUMES = { path: "/resumes", body: [resume("m1", "master", "Master resume"), resume("t1", "tailored", "Backend at Acme")] };
 const listing = (id: string, title: string, shown: string[], missing: string[]) => ({
   id, title, company: "Acme", location: "Bengaluru", description: "Build APIs.", url: `https://www.adzuna.in/land/ad/${id}`,
@@ -23,7 +34,7 @@ const result = (what: string, where: string, page = 1) => ({
 
 describe("Find Jobs", () => {
   it("searches from the master resume and shows evidence and attribution per listing", async () => {
-    mockApi([me, on, RESUMES, { path: "/resumes/m1/jobs?page=1", body: result("Senior Software Engineer", "Bengaluru") }]);
+    mockApi([me, on, RESUMES, DETAIL, { path: "/resumes/m1/jobs?page=1", body: result("Senior Software Engineer", "Bengaluru") }]);
     renderApp("/find-jobs");
     expect(await screen.findByRole("heading", { name: /45 openings for “Senior Software Engineer” in Bengaluru/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Job title or keywords")).toHaveValue("Senior Software Engineer");
@@ -37,7 +48,7 @@ describe("Find Jobs", () => {
 
   it("runs a changed search with the words in the address", async () => {
     const { calls } = mockApi([
-      me, on, RESUMES,
+      me, on, RESUMES, DETAIL,
       { path: "/resumes/m1/jobs?page=1", body: result("Senior Software Engineer", "Bengaluru") },
       { path: "/resumes/m1/jobs?page=1&what=data+engineer&where=", body: result("data engineer", "") },
     ]);
@@ -53,10 +64,29 @@ describe("Find Jobs", () => {
     expect(calls.some((c) => c.path === "/resumes/m1/jobs?page=1&what=data+engineer&where=")).toBe(true);
   });
 
-  it("says when live search is not set up, without searching", async () => {
-    const { calls } = mockApi([me, off, RESUMES]);
+  it("says when live search is not set up, and still offers LinkedIn and Naukri for the resume", async () => {
+    const { calls } = mockApi([me, off, RESUMES, DETAIL]);
     renderApp("/find-jobs");
     expect(await screen.findByText("Live job search isn't set up yet")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /LinkedIn/ })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/jobs/search/?keywords=Senior+Software+Engineer&location=Bengaluru",
+    );
+    expect(screen.getByRole("link", { name: /Naukri/ })).toHaveAttribute(
+      "href",
+      "https://www.naukri.com/senior-software-engineer-jobs-in-bengaluru?k=Senior%20Software%20Engineer&l=Bengaluru",
+    );
+    expect(screen.queryByRole("button", { name: "Search" })).not.toBeInTheDocument();
     expect(calls.some((c) => c.path.includes("/jobs?"))).toBe(false);
+  });
+
+  it("points the job-site links at the words being typed", async () => {
+    mockApi([me, on, RESUMES, DETAIL, { path: "/resumes/m1/jobs?page=1", body: result("Senior Software Engineer", "Bengaluru") }]);
+    renderApp("/find-jobs");
+    const box = await screen.findByLabelText("Job title or keywords");
+    await screen.findByRole("heading", { name: /45 openings/ });
+    await userEvent.clear(box);
+    await userEvent.type(box, "Data Engineer");
+    expect(screen.getByRole("link", { name: /Naukri/ }).getAttribute("href")).toContain("/data-engineer-jobs-in-bengaluru?k=Data%20Engineer");
   });
 });
