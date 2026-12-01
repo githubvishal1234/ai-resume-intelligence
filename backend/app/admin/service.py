@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.account.service import AccountService, WrongPassword
@@ -74,7 +74,7 @@ class AdminService:
         now = now or datetime.now(UTC)
         day, month = _starts(now)
         total = self._count(User)
-        active = self._count(User, User.is_active.is_(True))
+        active = self._count(User, User.is_active == true())  # SQL Server has no "IS 1"
         usage = self._usage_by_user(month)
         top = sorted(usage.items(), key=lambda kv: kv[1].ai + kv[1].searches, reverse=True)[:5]
         people = {
