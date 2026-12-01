@@ -26,7 +26,7 @@ export function NavDrawer({ open, onClose }: { open: boolean; onClose: () => voi
     >
       <div className="flex h-full flex-col">
         <div className="flex h-14 items-center justify-between border-b border-hairline px-4">
-          <BrandMark />
+          <BrandMark byline />
           <button
             type="button"
             onClick={onClose}
