@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ExternalLink, Search, SearchX, Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { ExternalLink, Search, SearchX, Send } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, Input, Select } from "@/components/ui/Field";
@@ -14,9 +15,8 @@ import { defaultQuery, JOB_SITES, JOB_TYPES, WORK_MODES, type JobQuery, type Job
 import { formatDate, PageHeader } from "@/pages/resumes/common";
 import { jobSearchService, type JobListing, type JobSearch } from "@/services/jobSearchService";
 
-const PER_PAGE = 20;
-const MAX_PAGE = 10;
 const CURRENCY: Record<string, string> = { in: "INR", gb: "GBP", us: "USD" };
+const PERIOD: Record<string, string> = { YEAR: " a year", MONTH: " a month", WEEK: " a week", DAY: " a day", HOUR: " an hour" };
 
 function salary(item: JobListing, country: string): string | null {
   const currency = CURRENCY[country];
@@ -24,13 +24,15 @@ function salary(item: JobListing, country: string): string | null {
   const fmt = new Intl.NumberFormat(country === "in" ? "en-IN" : "en", { style: "currency", currency, maximumFractionDigits: 0 });
   const lo = item.salary_min ?? item.salary_max!;
   const hi = item.salary_max ?? lo;
-  return lo === hi ? fmt.format(lo) : `${fmt.format(lo)}–${fmt.format(hi)}`;
+  const range = lo === hi ? fmt.format(lo) : `${fmt.format(lo)}–${fmt.format(hi)}`;
+  return range + (item.salary_period ? (PERIOD[item.salary_period] ?? "") : "");
 }
 
 /**
- * Live openings for one of the user's resumes, from Adzuna, ranked by how many of the skills
- * each listing mentions the resume backs up. The search words start from the resume and stay
- * in the address bar, so a search can be shared and survives a reload.
+ * Live openings for one of the user's resumes, from JSearch (Google for Jobs), ranked by how many
+ * of the skills each listing mentions the resume backs up. The search words start from the resume
+ * and stay in the address bar, so a search can be shared and survives a reload. Openings come ten
+ * at a time; "Show more" fetches the next ten.
  */
 export function FindJobsPage() {
   const caps = useCapabilities();
@@ -82,7 +84,6 @@ export function FindJobsPage() {
         where={params.get("where") ?? undefined}
         type={JOB_TYPES.find(([v]) => v === params.get("type"))?.[0]}
         mode={WORK_MODES.find(([v]) => v === params.get("mode"))?.[0]}
-        page={Math.min(MAX_PAGE, Math.max(1, Number(params.get("page")) || 1))}
         onChange={update}
       />
     </div>
@@ -97,7 +98,6 @@ function Results({
   where,
   type,
   mode,
-  page,
   onChange,
 }: {
   live: boolean;
@@ -107,25 +107,26 @@ function Results({
   where: string | undefined;
   type: JobType | undefined;
   mode: WorkMode | undefined;
-  page: number;
   onChange: (next: Record<string, string | null>) => void;
 }) {
-  const search = useQuery({
-    queryKey: ["job-search", resumeId, what ?? null, where ?? null, type ?? null, mode ?? null, page],
-    queryFn: () => jobSearchService.search({ resumeId, what, where, type, mode, page }),
-    placeholderData: keepPreviousData,
+  const search = useInfiniteQuery({
+    queryKey: ["job-search", resumeId, what ?? null, where ?? null, type ?? null, mode ?? null],
+    queryFn: ({ pageParam }) => jobSearchService.search({ resumeId, what, where, type, mode, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     staleTime: 5 * 60_000,
     enabled: live,
   });
+  const first = search.data?.pages[0];
   // The boxes start from the resume's own words (the address bar wins once a search was run).
   const resume = useResume(resumeId);
   const fromResume = resume.data ? defaultQuery(resume.data.content) : { what: "", where: "" };
   const [draft, setDraft] = useState<JobQuery | null>(null);
-  const shown = draft ?? search.data?.query ?? { what: what ?? fromResume.what, where: where ?? fromResume.where };
+  const shown = draft ?? first?.query ?? { what: what ?? fromResume.what, where: where ?? fromResume.where };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    onChange({ what: shown.what.trim(), where: shown.where.trim(), page: null });
+    onChange({ what: shown.what.trim(), where: shown.where.trim() });
     setDraft(null);
   };
 
@@ -135,7 +136,7 @@ function Results({
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] md:items-end">
           <Field label="Resume">
             {({ id }) => (
-              <Select id={id} value={resumeId} onChange={(e) => onChange({ resume: e.target.value, what: null, where: null, page: null })}>
+              <Select id={id} value={resumeId} onChange={(e) => onChange({ resume: e.target.value, what: null, where: null })}>
                 {resumes.map((r) => (
                   <option key={r.id} value={r.id}>{r.label}</option>
                 ))}
@@ -157,7 +158,7 @@ function Results({
           <div className="flex flex-wrap gap-4 md:col-span-4">
             <Field label="Job type">
               {({ id }) => (
-                <Select id={id} value={type ?? ""} onChange={(e) => onChange({ type: e.target.value || null, page: null })}>
+                <Select id={id} value={type ?? ""} onChange={(e) => onChange({ type: e.target.value || null })}>
                   <option value="">Any</option>
                   {JOB_TYPES.map(([v, label]) => (
                     <option key={v} value={v}>{label}</option>
@@ -167,7 +168,7 @@ function Results({
             </Field>
             <Field label="Work mode">
               {({ id }) => (
-                <Select id={id} value={mode ?? ""} onChange={(e) => onChange({ mode: e.target.value || null, page: null })}>
+                <Select id={id} value={mode ?? ""} onChange={(e) => onChange({ mode: e.target.value || null })}>
                   <option value="">Any</option>
                   {WORK_MODES.map(([v, label]) => (
                     <option key={v} value={v}>{label}</option>
@@ -182,8 +183,8 @@ function Results({
 
       {!live ? (
         <Notice tone="info" title="Live job search isn't set up yet">
-          This deployment has no job-search key. An administrator adds an Adzuna app id and key (ADZUNA_APP_ID and ADZUNA_APP_KEY), then
-          this page lists openings for your resume. Meanwhile, search LinkedIn or Naukri above and paste a posting into the{" "}
+          This deployment has no job-search key. An administrator adds a JSearch API key (JSEARCH_API_KEY), then this page lists
+          openings for your resume. Meanwhile, search LinkedIn or Naukri above and paste a posting into the{" "}
           <Link to="/jobs/new" className="font-semibold underline">Job Analyzer</Link> to match it.
         </Notice>
       ) : search.isPending ? (
@@ -193,11 +194,31 @@ function Results({
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
         </div>
-      ) : search.isError ? (
+      ) : search.isError && !first ? (
         <ErrorState error={search.error} onRetry={() => void search.refetch()} title="Couldn't search openings" />
-      ) : (
-        <Listings data={search.data} fetching={search.isFetching} onPage={(p) => onChange({ page: String(p) })} />
-      )}
+      ) : first ? (
+        <Listings
+          first={first}
+          results={search.data?.pages.flatMap((p) => p.results) ?? []}
+          fetching={search.isFetching && !search.isFetchingNextPage}
+          more={
+            search.hasNextPage ? (
+              <div className="mt-4 flex flex-col items-center gap-2">
+                {search.isFetchNextPageError ? (
+                  <p role="alert" className="text-body-md text-critical-ink">
+                    <ApiErrorText error={search.error} />
+                  </p>
+                ) : null}
+                <Button variant="secondary" loading={search.isFetchingNextPage} onClick={() => void search.fetchNextPage()}>
+                  {search.isFetchNextPageError ? "Try again" : "Show more openings"}
+                </Button>
+              </div>
+            ) : (
+              <p className="mt-4 text-center text-body-sm text-on-surface-variant">That's all the openings for this search.</p>
+            )
+          }
+        />
+      ) : null}
     </div>
   );
 }
@@ -226,57 +247,51 @@ function JobSiteLinks({ query }: { query: JobQuery }) {
   );
 }
 
-function Listings({ data, fetching, onPage }: { data: JobSearch; fetching: boolean; onPage: (page: number) => void }) {
-  const lastPage = Math.min(MAX_PAGE, Math.max(1, Math.ceil(data.total / PER_PAGE)));
-  if (data.results.length === 0) {
+function Listings({ first, results, fetching, more }: { first: JobSearch; results: JobListing[]; fetching: boolean; more: ReactNode }) {
+  if (results.length === 0) {
     return (
       <EmptyState
         icon={<SearchX aria-hidden />}
         title="No openings found"
-        description={`Nothing matched "${data.query.what}"${data.query.where ? ` in ${data.query.where}` : ""}. Try a broader title, or clear the location and filters.`}
+        description={`Nothing matched "${first.query.what}"${first.query.where ? ` in ${first.query.where}` : ""}. Try a broader title, or clear the location and filters.`}
       />
     );
   }
   return (
     <section aria-labelledby="results-title" aria-busy={fetching || undefined} className={fetching ? "opacity-60 transition-opacity" : undefined}>
-      {data.target_job ? (
+      {first.target_job ? (
         <p className="mb-3 text-body-md text-on-surface-variant">
           This tailored resume was made for{" "}
-          <Link to={`/jobs/${data.target_job.id}`} className="font-semibold text-primary hover:underline">
-            {data.target_job.title}
-            {data.target_job.company ? ` at ${data.target_job.company}` : ""}
+          <Link to={`/jobs/${first.target_job.id}`} className="font-semibold text-primary hover:underline">
+            {first.target_job.title}
+            {first.target_job.company ? ` at ${first.target_job.company}` : ""}
           </Link>
           , so the search starts from that role.
         </p>
       ) : null}
-      {data.broadened_from ? (
-        <Notice tone="info" title={`No openings matched “${data.broadened_from}”`} className="mb-4">
-          So this shows openings for “{data.query.what}”, without level words such as Associate or Senior. Change the keywords above to search differently.
+      {first.broadened_from ? (
+        <Notice tone="info" title={`No openings matched “${first.broadened_from}”`} className="mb-4">
+          So this shows openings for “{first.query.what}”, without level words such as Associate or Senior. Change the keywords above to search differently.
         </Notice>
       ) : null}
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="results-title" className="font-display text-headline-sm text-on-surface">
-          <span className="tnum">{data.total.toLocaleString()}</span> openings for “{data.query.what}”{data.query.where ? ` in ${data.query.where}` : ""}
+          Openings for “{first.query.what}”{first.query.where ? ` in ${first.query.where}` : ""}
         </h2>
-        <p className="text-body-sm text-on-surface-variant">Page {data.page} of {lastPage} · best evidence first</p>
+        <p className="text-body-sm text-on-surface-variant">
+          <span className="tnum">{results.length}</span> shown · posted in the last month · best evidence first
+        </p>
       </div>
       <ul className="space-y-3">
-        {data.results.map((item) => (
+        {results.map((item) => (
           <li key={item.id}>
-            <Listing item={item} country={data.country} attribution={data.attribution_url} resumeId={data.resume_id} />
+            <Listing item={item} country={first.country} resumeId={first.resume_id} />
           </li>
         ))}
       </ul>
-      <nav aria-label="Result pages" className="mt-4 flex items-center justify-between gap-2">
-        <Button variant="secondary" size="sm" icon={<ChevronLeft className="size-4" aria-hidden />} disabledReason={data.page <= 1 ? "This is the first page." : undefined} onClick={() => onPage(data.page - 1)}>
-          Previous
-        </Button>
-        <Button variant="secondary" size="sm" disabledReason={data.page >= lastPage ? "No more pages." : undefined} onClick={() => onPage(data.page + 1)}>
-          Next <ChevronRight className="size-4" aria-hidden />
-        </Button>
-      </nav>
+      {more}
       <p className="mt-4 text-body-sm text-on-surface-variant">
-        Skills are read from each listing's title and summary only ({data.method_version}); open the posting for its full requirements. To match one in full, paste it into the{" "}
+        Skills are read from each posting's text ({first.method_version}). To match one in full, paste it into the{" "}
         <Link to="/jobs/new" className="font-semibold text-primary hover:underline">Job Analyzer</Link>.
       </p>
     </section>
@@ -295,7 +310,7 @@ function SkillRow({ label, skills, tone }: { label: string; skills: string[]; to
   );
 }
 
-function Listing({ item, country, attribution, resumeId }: { item: JobListing; country: string; attribution: string; resumeId: string }) {
+function Listing({ item, country, resumeId }: { item: JobListing; country: string; resumeId: string }) {
   const assist = new URLSearchParams({ title: item.title, company: item.company ?? "", location: item.location ?? "", url: item.url, resume: resumeId });
   const pay = salary(item, country);
   return (
@@ -311,15 +326,11 @@ function Listing({ item, country, attribution, resumeId }: { item: JobListing; c
           </p>
           {pay ? <p className="mt-0.5 text-body-sm text-on-surface">{pay}</p> : null}
         </div>
-        {/* Adzuna's terms: every listing carries an "Adzuna" link at least 116 x 23 px. */}
-        <a
-          href={attribution}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-[24px] min-w-[116px] items-center justify-center rounded-control border border-hairline px-2 text-label-sm font-semibold text-on-surface-variant hover:text-on-surface"
-        >
-          Jobs by Adzuna
-        </a>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {item.remote ? <Pill tone="matched">Remote</Pill> : null}
+          {item.employment_type ? <Pill tone="neutral">{item.employment_type}</Pill> : null}
+          {item.publisher ? <span className="text-label-sm text-on-surface-variant">via {item.publisher}</span> : null}
+        </div>
       </div>
       {item.description ? <p className="mt-3 line-clamp-3 text-body-md text-on-surface-variant">{item.description}</p> : null}
       <div className="mt-3 space-y-1.5">

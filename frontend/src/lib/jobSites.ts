@@ -4,11 +4,11 @@ import type { ResumeDoc } from "@/services/resumeService";
  * Search pages on job sites that the app links to but never reads (their terms forbid
  * automated reading). Each opens the site's own search in a new tab.
  */
-export type JobType = "full_time" | "part_time" | "contract" | "permanent";
+export type JobType = "full_time" | "part_time" | "contract" | "internship";
 export type WorkMode = "remote" | "hybrid" | "onsite";
 export type JobQuery = { what: string; where: string; type?: JobType; mode?: WorkMode };
 
-export const JOB_TYPES: [JobType, string][] = [["full_time", "Full time"], ["part_time", "Part time"], ["contract", "Contract"], ["permanent", "Permanent"]];
+export const JOB_TYPES: [JobType, string][] = [["full_time", "Full time"], ["part_time", "Part time"], ["contract", "Contract"], ["internship", "Internship"]];
 export const WORK_MODES: [WorkMode, string][] = [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On-site"]];
 
 /** The resume's own search words, as the backend picks them (`ranking.default_query`). */
@@ -19,7 +19,7 @@ export function defaultQuery(doc: ResumeDoc): JobQuery {
   return { what: tidy(what), where: tidy(doc.contact.location.split(",")[0] ?? "") };
 }
 
-const LINKEDIN_TYPE: Record<JobType, string> = { full_time: "F", part_time: "P", contract: "C", permanent: "F" };
+const LINKEDIN_TYPE: Record<JobType, string> = { full_time: "F", part_time: "P", contract: "C", internship: "I" };
 const LINKEDIN_MODE: Record<WorkMode, string> = { onsite: "1", remote: "2", hybrid: "3" };
 
 export function linkedInUrl({ what, where, type, mode }: JobQuery): string {
@@ -41,10 +41,10 @@ const slug = (s: string) =>
  * full time add nothing: most listings are both, and few say so.
  */
 const MODE_WORD: Record<WorkMode, string> = { remote: "remote", hybrid: "hybrid", onsite: "" };
-const TYPE_WORD: Record<JobType, string> = { full_time: "full time", part_time: "part time", contract: "contract", permanent: "permanent" };
-/** `allTypes`: also add "full time" and "permanent" (Google reads them; job boards mostly don't). */
+const TYPE_WORD: Record<JobType, string> = { full_time: "full time", part_time: "part time", contract: "contract", internship: "internship" };
+/** `allTypes`: also add "full time" (Google reads it; job boards mostly don't). */
 const words = ({ what, type, mode }: JobQuery, allTypes = false) => {
-  const typeWord = type && (allTypes || type === "part_time" || type === "contract") ? TYPE_WORD[type] : "";
+  const typeWord = type && (allTypes || type !== "full_time") ? TYPE_WORD[type] : "";
   return [what.trim(), mode ? MODE_WORD[mode] : "", typeWord].filter(Boolean).join(" ");
 };
 
@@ -59,7 +59,7 @@ export function naukriUrl(query: JobQuery): string {
 
 const q = (s: string) => encodeURIComponent(s.trim());
 const inPlace = (query: JobQuery) => [words(query, true), query.where.trim() ? `jobs in ${query.where.trim()}` : "jobs"].join(" ");
-const INDEED_TYPE: Record<JobType, string> = { full_time: "fulltime", part_time: "parttime", contract: "contract", permanent: "permanent" };
+const INDEED_TYPE: Record<JobType, string> = { full_time: "fulltime", part_time: "parttime", contract: "contract", internship: "internship" };
 
 /**
  * Job sites with a public search page, in the order shown. India-first: the India site of each

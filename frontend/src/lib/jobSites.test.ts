@@ -43,6 +43,10 @@ describe("job site links", () => {
     expect(remote.LinkedIn).toBe("https://www.linkedin.com/jobs/search/?keywords=QA&location=Pune&f_JT=C&f_WT=2");
     expect(remote.Indeed).toBe("https://in.indeed.com/jobs?q=QA%20remote&l=Pune&jt=contract");
     expect(remote.Naukri).toBe("https://www.naukri.com/qa-remote-contract-jobs-in-pune?k=QA%20remote%20contract&l=Pune");
+    const intern = Object.fromEntries(JOB_SITES.map((s) => [s.name, s.url({ what: "QA", where: "", type: "internship" })]));
+    expect(intern.LinkedIn).toBe("https://www.linkedin.com/jobs/search/?keywords=QA&f_JT=I");
+    expect(intern.Indeed).toBe("https://in.indeed.com/jobs?q=QA&jt=internship");
+    expect(intern.Naukri).toBe("https://www.naukri.com/qa-internship-jobs?k=QA%20internship");
     const fullTime = { what: "QA", where: "", type: "full_time", mode: "onsite" } as const;
     expect(JOB_SITES.find((s) => s.name === "Foundit")!.url(fullTime)).toBe("https://www.foundit.in/srp/results?query=QA");
     expect(JOB_SITES.find((s) => s.name === "Google Jobs")!.url(fullTime)).toBe("https://www.google.com/search?q=QA%20full%20time%20jobs&udm=8");

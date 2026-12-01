@@ -10,7 +10,7 @@ from app.auth.deps import CurrentAuth
 from app.benchmarks.base import get_benchmark_provider
 from app.core.config import Settings, get_settings
 from app.jobs.sources import registered_adapters
-from app.jobsearch import adzuna
+from app.jobsearch import jsearch
 from app.mail.base import email_status
 
 router = APIRouter(prefix="/system", tags=["system"])
@@ -75,7 +75,7 @@ def capabilities(
             external_adapters=[a.source_id for a in registered_adapters()]
         ),
         job_search=JobSearchCapability(
-            configured=adzuna.configured(settings),
-            provider="adzuna" if adzuna.configured(settings) else None,
+            configured=jsearch.configured(settings),
+            provider="jsearch" if jsearch.configured(settings) else None,
         ),
     )
