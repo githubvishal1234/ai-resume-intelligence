@@ -7,7 +7,7 @@ const me = { path: "/auth/me", body: SESSION };
 const JOB = {
   id: "j1", source: "paste", title: "GenAI Engineer", company: null, location: "Hyderabad",
   created_at: "2026-11-30T05:00:00Z", updated_at: "2026-11-30T05:00:00Z", required_count: 1, skill_count: 1,
-  source_url: "https://www.adzuna.in/land/ad/9", source_filename: null, raw_text: "GenAI Engineer\nRequirements\n- Python",
+  source_url: "https://www.linkedin.com/jobs/view/9", source_filename: null, raw_text: "GenAI Engineer\nRequirements\n- Python",
   analysis: {
     analyzer_version: "jd-rules-v1", requirements: [], responsibilities: [], skills: [], keywords: [], years_experience_min: null,
     education_level: null, seniority: null, employment_type: null, work_mode: null, salary: null, sections_found: [], warnings: [],
@@ -28,15 +28,15 @@ const base = [
 describe("Apply Assist", () => {
   it("saves a pasted posting as the first step, keeping the listing's details", async () => {
     const { calls } = mockApi([me, RESUMES, { method: "POST", path: "/jobs", status: 201, body: JOB }, ...base.slice(2)]);
-    const { router } = renderApp("/apply?title=GenAI%20Engineer&location=Hyderabad&url=https%3A%2F%2Fwww.adzuna.in%2Fland%2Fad%2F9");
+    const { router } = renderApp("/apply?title=GenAI%20Engineer&location=Hyderabad&url=https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F9");
     expect(await screen.findByLabelText("Job title")).toHaveValue("GenAI Engineer");
-    expect(screen.getByRole("link", { name: /Open the posting/ })).toHaveAttribute("href", "https://www.adzuna.in/land/ad/9");
+    expect(screen.getByRole("link", { name: /Open the posting/ })).toHaveAttribute("href", "https://www.linkedin.com/jobs/view/9");
     await userEvent.type(screen.getByLabelText("Full job description"), "GenAI Engineer. Requirements: Python, LLMs, RAG and FastAPI services in production.");
     await userEvent.click(screen.getByRole("button", { name: "Save job and continue" }));
     expect(await screen.findByRole("link", { name: "GenAI Engineer" })).toHaveAttribute("href", "/jobs/j1");
     expect(router.state.location.search).toContain("job=j1");
     const sent = calls.find((c) => c.method === "POST" && c.path === "/jobs")!.body as { source_url: string; location: string };
-    expect(sent.source_url).toBe("https://www.adzuna.in/land/ad/9");
+    expect(sent.source_url).toBe("https://www.linkedin.com/jobs/view/9");
     expect(sent.location).toBe("Hyderabad");
   });
 

@@ -1,21 +1,21 @@
-"""Jobs for a resume (`jobsearch-v1`): the search words come from the resume, and each opening
+"""Jobs for a resume (`jobsearch-v2`): the search words come from the resume, and each opening
 is ranked by how many of the skills it mentions the resume backs up.
 
-Only the listing's title and description snippet are read, so a skill the full posting asks
-for can be missing here; the page says so. Evidence uses the matching rules: a skill shown in
-a role or project is "shown", one only listed under Skills is "listed".
+The listing's title and full description are read (JSearch returns the whole posting).
+Evidence uses the matching rules: a skill shown in a role or project is "shown", one only
+listed under Skills is "listed".
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.jobsearch.adzuna import Listing
+from app.jobsearch.jsearch import Listing
 from app.matching.matcher import _index, _skill_status
 from app.resumes.content import ResumeContent
 from app.skills.vocabulary import find_skills
 
-METHOD_VERSION = "jobsearch-v1"
+METHOD_VERSION = "jobsearch-v2"
 
 # Level words narrow a search to almost nothing ("Associate GenAI Engineer" finds no ad that
 # "GenAI Engineer" finds dozens of), so a search that finds nothing is retried without them.

@@ -1,4 +1,4 @@
-"""Live job search for a resume (Adzuna): query, ranking by evidence, errors and ownership."""
+"""Live job search for a resume (JSearch): query, filters, ranking, errors and ownership."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.core.config import Settings, get_settings
-from app.jobsearch import adzuna
+from app.jobsearch import jsearch
 from app.jobsearch.ranking import broaden, default_query, rank
 from app.main import create_app
 from app.resumes.content import ResumeContent
@@ -24,28 +24,42 @@ from tests.test_jobs import JD
 from tests.test_resumes import import_and_confirm
 
 RESULTS: dict[str, Any] = {
-    "count": 2,
-    "results": [
-        {
-            "id": "1",
-            "title": "Data Analyst",
-            "description": "Excel and Tableau reporting.",
-            "redirect_url": "https://www.adzuna.in/land/ad/1",
-            "company": {"display_name": "Northwind"},
-            "location": {"display_name": "Bengaluru, Karnataka"},
-        },
-        {
-            "id": "2",
-            "title": "Backend <strong>Engineer</strong>",
-            "description": "Python, PostgreSQL and Kubernetes on AWS.",
-            "redirect_url": "https://www.adzuna.in/land/ad/2",
-            "created": "2026-11-20T10:00:00Z",
-            "salary_min": 2000000,
-            "company": {"display_name": "Acme"},
-        },
-        {"id": "3", "title": "No link", "redirect_url": "javascript:alert(1)"},
-    ],
+    "status": "OK",
+    "request_id": "r-1",
+    "data": {
+        "cursor": "next-page-1",
+        "jobs": [
+            {
+                "job_id": "1",
+                "job_title": "Data Analyst",
+                "employer_name": "Northwind",
+                "job_publisher": "LinkedIn",
+                "job_description": "Excel and Tableau reporting.",
+                "job_apply_link": "https://www.linkedin.com/jobs/view/1",
+                "job_city": "Bengaluru",
+                "job_state": "Karnataka",
+                "job_employment_type": "Full-time",
+                "job_is_remote": False,
+            },
+            {
+                "job_id": "2",
+                "job_title": "Backend <strong>Engineer</strong>",
+                "employer_name": "Acme",
+                "job_publisher": "Naukri.com",
+                "job_description": "Python, PostgreSQL and Kubernetes on AWS.",
+                "job_apply_link": "https://www.naukri.com/job-listings-2",
+                "job_location": "Remote, India",
+                "job_posted_at_datetime_utc": "2026-11-20T10:00:00.000Z",
+                "job_min_salary": 2000000,
+                "job_salary_period": "YEAR",
+                "job_employment_type": "Full-time",
+                "job_is_remote": True,
+            },
+            {"job_id": "3", "job_title": "No link", "job_apply_link": "javascript:alert(1)"},
+        ],
+    },
 }
+EMPTY: dict[str, Any] = {"status": "OK", "data": {"jobs": []}}
 
 
 class _Response(io.BytesIO):
@@ -57,22 +71,24 @@ class _Response(io.BytesIO):
 
 
 @pytest.fixture
-def calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    seen: list[str] = []
+def calls(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    seen: list[Any] = []
 
     def fake_urlopen(request: Any, timeout: float) -> _Response:
-        seen.append(request.full_url)
+        seen.append(request)
         return _Response(json.dumps(RESULTS).encode())
 
-    monkeypatch.setattr(adzuna.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(jsearch.urllib.request, "urlopen", fake_urlopen)
     return seen
+
+
+def _sent(request: Any) -> dict[str, list[str]]:
+    return urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)
 
 
 @pytest.fixture
 def search_settings() -> Settings:
-    return get_settings().model_copy(
-        update={"adzuna_app_id": "app-1", "adzuna_app_key": SecretStr("key-secret-1")}
-    )
+    return get_settings().model_copy(update={"jsearch_api_key": SecretStr("key-secret-1")})
 
 
 @pytest.fixture
@@ -100,56 +116,84 @@ def test_broaden_drops_level_words_only() -> None:
     assert broaden("Senior") == ""  # nothing left
 
 
-def test_parse_skips_unsafe_links_and_strips_tags() -> None:
-    page = adzuna.parse(RESULTS)
+def test_parse_skips_unsafe_links_and_reads_the_fields() -> None:
+    page = jsearch.parse(RESULTS)
     assert [item.id for item in page.listings] == ["1", "2"]
-    assert page.listings[1].title == "Backend Engineer"
-    assert page.total == 2
+    first, second = page.listings
+    assert second.title == "Backend Engineer"
+    assert first.location == "Bengaluru, Karnataka" and second.location == "Remote, India"
+    assert second.remote and not first.remote
+    assert second.publisher == "Naukri.com" and second.salary_period == "YEAR"
+    assert page.cursor == "next-page-1"
+    # The older endpoint's plain list also reads, without a cursor.
+    old = jsearch.parse({"data": RESULTS["data"]["jobs"]})
+    assert len(old.listings) == 2 and old.cursor is None
+    assert jsearch.parse(EMPTY).cursor is None
 
 
 def test_rank_puts_backed_up_skills_first() -> None:
-    ranked = rank(adzuna.parse(RESULTS).listings, _content())
+    ranked = rank(jsearch.parse(RESULTS).listings, _content())
     assert ranked[0].listing.id == "2"
     assert "Python" in ranked[0].shown and "PostgreSQL" in ranked[0].shown
     assert "AWS" in ranked[0].missing
 
 
-def test_search_for_a_resume(search_client: TestClient, calls: list[str]) -> None:
+def test_search_for_a_resume(search_client: TestClient, calls: list[Any]) -> None:
     resume = import_and_confirm(search_client)
     response = search_client.get(f"/api/v1/resumes/{resume['id']}/jobs")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["query"] == {"what": "Senior Software Engineer", "where": "Bengaluru"}
-    assert body["attribution_url"] == "https://www.adzuna.in"
-    assert body["country"] == "in"
+    assert body["provider"] == "jsearch" and body["country"] == "in"
     assert [r["id"] for r in body["results"]] == ["2", "1"]
-    query = urllib.parse.parse_qs(urllib.parse.urlsplit(calls[0]).query)
-    assert calls[0].startswith("https://api.adzuna.com/v1/api/jobs/in/search/1?")
-    assert query["what"] == ["Senior Software Engineer"] and query["where"] == ["Bengaluru"]
+    assert body["results"][0]["publisher"] == "Naukri.com" and body["results"][0]["remote"]
+    assert body["next_cursor"] == "next-page-1"
+    request = calls[0]
+    assert request.full_url.startswith("https://api.openwebninja.com/jsearch/search-v2?")
+    sent = _sent(request)
+    assert sent["query"] == ["Senior Software Engineer in Bengaluru"]
+    assert sent["country"] == ["in"] and sent["num_pages"] == ["1"]
+    # The key travels in a header, never in the address.
+    assert request.get_header("X-api-key") == "key-secret-1"
+    assert "key-secret-1" not in request.full_url
 
 
-def test_query_can_be_changed(search_client: TestClient, calls: list[str]) -> None:
+def test_filters_and_next_page(search_client: TestClient, calls: list[Any]) -> None:
     resume = import_and_confirm(search_client)
-    response = search_client.get(
-        f"/api/v1/resumes/{resume['id']}/jobs",
-        params={"what": "data engineer", "where": "", "page": 2},
-    )
-    assert response.status_code == 200
-    assert "/search/2?" in calls[0] and "where=" not in calls[0]
-    filtered = search_client.get(
-        f"/api/v1/resumes/{resume['id']}/jobs",
-        params={"what": "data engineer", "job_type": "full_time", "work_mode": "remote"},
-    )
-    assert filtered.status_code == 200
-    sent = urllib.parse.parse_qs(urllib.parse.urlsplit(calls[-1]).query)
-    assert sent["full_time"] == ["1"] and sent["what_and"] == ["remote"]
-    search_client.get(f"/api/v1/resumes/{resume['id']}/jobs", params={"work_mode": "onsite"})
-    sent = urllib.parse.parse_qs(urllib.parse.urlsplit(calls[-1]).query)
-    assert sent["what_exclude"] == ["remote hybrid"] and "full_time" not in sent
-    bad = search_client.get(f"/api/v1/resumes/{resume['id']}/jobs", params={"job_type": "x"})
-    assert bad.status_code == 422
-    blank = search_client.get(f"/api/v1/resumes/{resume['id']}/jobs", params={"what": " "})
+    url = f"/api/v1/resumes/{resume['id']}/jobs"
+    params = {"what": "data engineer", "where": "", "job_type": "internship", "work_mode": "remote"}
+    assert search_client.get(url, params=params).status_code == 200
+    sent = _sent(calls[-1])
+    assert sent["query"] == ["data engineer"]
+    assert sent["employment_types"] == ["INTERN"] and sent["work_from_home"] == ["true"]
+
+    search_client.get(url, params={"what": "data engineer", "work_mode": "hybrid"})
+    assert _sent(calls[-1])["query"] == ["data engineer in Bengaluru hybrid"]
+
+    onsite = search_client.get(url, params={"work_mode": "onsite"}).json()
+    assert [r["id"] for r in onsite["results"]] == ["1"]  # the remote job is left out
+    assert "work_from_home" not in _sent(calls[-1])
+
+    search_client.get(url, params={"cursor": "next-page-1"})
+    assert _sent(calls[-1])["cursor"] == ["next-page-1"]
+
+    assert search_client.get(url, params={"job_type": "permanent"}).status_code == 422
+    blank = search_client.get(url, params={"what": " "})
     assert blank.status_code == 422 and blank.json()["code"] == "JOB_SEARCH_NO_QUERY"
+
+
+def test_rapidapi_headers(search_settings: Settings, calls: list[Any]) -> None:
+    settings = search_settings.model_copy(
+        update={
+            "jsearch_api_base": "https://jsearch.p.rapidapi.com",
+            "jsearch_key_header": "X-RapidAPI-Key",
+        }
+    )
+    jsearch.search(settings, "Data Engineer", "Pune")
+    request = calls[0]
+    assert request.full_url.startswith("https://jsearch.p.rapidapi.com/search-v2?")
+    assert request.get_header("X-rapidapi-key") == "key-secret-1"
+    assert request.get_header("X-rapidapi-host") == "jsearch.p.rapidapi.com"
 
 
 def test_not_configured(user_client: TestClient) -> None:
@@ -167,14 +211,14 @@ def test_provider_error_never_leaks_the_key(
     def failing(request: Any, timeout: float) -> None:
         raise urllib.error.HTTPError(request.full_url, 401, "Unauthorized", None, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(adzuna.urllib.request, "urlopen", failing)
+    monkeypatch.setattr(jsearch.urllib.request, "urlopen", failing)
     resume = import_and_confirm(search_client)
     response = search_client.get(f"/api/v1/resumes/{resume['id']}/jobs")
     assert response.status_code == 502 and response.json()["code"] == "JOB_SEARCH_FAILED"
     assert "key-secret-1" not in response.text and "key-secret-1" not in caplog.text
 
 
-def test_another_users_resume_is_not_found(search_client: TestClient, calls: list[str]) -> None:
+def test_another_users_resume_is_not_found(search_client: TestClient, calls: list[Any]) -> None:
     resume = import_and_confirm(search_client)
     other = login_as(search_client.app, "eve@example.com")
     assert other.get(f"/api/v1/resumes/{resume['id']}/jobs").status_code == 404
@@ -187,26 +231,27 @@ def test_no_results_retries_without_level_words(
     seen: list[str] = []
 
     def fake_urlopen(request: Any, timeout: float) -> _Response:
-        what = urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)["what"][0]
-        seen.append(what)
-        return _Response(
-            json.dumps(
-                RESULTS if what == "GenAI Engineer" else {"count": 0, "results": []}
-            ).encode()
-        )
+        words = _sent(request)["query"][0]
+        seen.append(words)
+        return _Response(json.dumps(RESULTS if words.startswith("GenAI") else EMPTY).encode())
 
-    monkeypatch.setattr(adzuna.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(jsearch.urllib.request, "urlopen", fake_urlopen)
     resume = import_and_confirm(search_client)
-    body = search_client.get(
-        f"/api/v1/resumes/{resume['id']}/jobs", params={"what": "Associate GenAI Engineer"}
-    ).json()
-    assert seen == ["Associate GenAI Engineer", "GenAI Engineer"]
+    url = f"/api/v1/resumes/{resume['id']}/jobs"
+    body = search_client.get(url, params={"what": "Associate GenAI Engineer"}).json()
+    assert seen == ["Associate GenAI Engineer in Bengaluru", "GenAI Engineer in Bengaluru"]
     assert body["broadened_from"] == "Associate GenAI Engineer"
     assert body["query"]["what"] == "GenAI Engineer" and len(body["results"]) == 2
+    # A later page with nothing is the end of the list, not a reason to widen.
+    seen.clear()
+    later = search_client.get(
+        url, params={"what": "Associate GenAI Engineer", "cursor": "c"}
+    ).json()
+    assert len(seen) == 1 and later["broadened_from"] is None and later["next_cursor"] is None
 
 
 def test_tailored_resume_searches_for_its_target_job(
-    search_client: TestClient, calls: list[str]
+    search_client: TestClient, calls: list[Any]
 ) -> None:
     import_and_confirm(search_client)
     job = search_client.post(

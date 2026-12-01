@@ -1,4 +1,4 @@
-"""GET /resumes/{id}/jobs: live openings for one of the user's resumes (master or tailored)."""
+"""GET /resumes/{id}/jobs: live openings (JSearch) for one of the user's resumes."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from app.auth.deps import CurrentAuth
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.ratelimit import RateLimiter
-from app.jobsearch import adzuna
+from app.jobsearch import jsearch
 from app.jobsearch.ranking import METHOD_VERSION, broaden, default_query, rank
 from app.models import Job, Resume, TailoringSession
 from app.resumes.content import ResumeContent
@@ -24,8 +24,10 @@ from app.resumes.service import ResumeService
 
 router = APIRouter(prefix="/resumes", tags=["job search"])
 
-# Each search is a paid-quota call to Adzuna. Per process, like the auth limiter (SECURITY.md).
+# Each page is a paid request credit at JSearch. Per process, like the auth limiter (SECURITY.md).
 _limiter = RateLimiter(max_events=30, window_seconds=600)
+# The full posting is read for skills; the page shows the start of it.
+DESCRIPTION_CHARS = 600
 
 
 class JobQueryOut(BaseModel):
@@ -43,7 +45,10 @@ class JobListingOut(BaseModel):
     created: datetime | None
     salary_min: float | None
     salary_max: float | None
-    contract_time: str | None
+    salary_period: str | None
+    employment_type: str | None
+    remote: bool
+    publisher: str | None
     shown_skills: list[str]
     listed_skills: list[str]
     missing_skills: list[str]
@@ -59,7 +64,6 @@ class JobSearchOut(BaseModel):
     method_version: str
     provider: str
     country: str
-    attribution_url: str
     resume_id: uuid.UUID
     resume_version: int
     query: JobQueryOut
@@ -67,9 +71,9 @@ class JobSearchOut(BaseModel):
     broadened_from: str | None
     # A tailored resume searches for the job it was tailored for; this names that job.
     target_job: TargetJobOut | None
-    page: int
-    total: int
     results: list[JobListingOut]
+    # Pass back as `cursor` for the next page; None when there are no more openings.
+    next_cursor: str | None
 
 
 @router.get("/{resume_id}/jobs", response_model=JobSearchOut)
@@ -80,13 +84,13 @@ def jobs_for_resume(
     settings: Annotated[Settings, Depends(get_settings)],
     what: Annotated[str | None, Query(max_length=100)] = None,
     where: Annotated[str | None, Query(max_length=100)] = None,
-    page: Annotated[int, Query(ge=1, le=10)] = 1,
-    job_type: adzuna.JobType | None = None,
-    work_mode: adzuna.WorkMode | None = None,
+    cursor: Annotated[str | None, Query(max_length=2000)] = None,
+    job_type: jsearch.JobType | None = None,
+    work_mode: jsearch.WorkMode | None = None,
 ) -> JobSearchOut:
     resume, version = service.get(resume_id)  # 404 for another user's resume
-    if not adzuna.configured(settings):
-        raise adzuna.JobSearchNotConfigured()
+    if not jsearch.configured(settings):
+        raise jsearch.JobSearchNotConfigured()
     content = ResumeContent.model_validate(version.content)
     default_what, default_where = default_query(content)
     target = _target_job(service.db, resume)
@@ -100,17 +104,17 @@ def jobs_for_resume(
     if not query.what:
         raise NoSearchWords()
     _limiter.check(str(auth.user.id))
-    found = adzuna.search(settings, query.what, query.where, page, job_type, work_mode)
+    found = jsearch.search(settings, query.what, query.where, cursor, job_type, work_mode)
     broadened_from = None
-    wider = broaden(query.what) if found.total == 0 else ""
+    # Only a first page is widened: a later page with nothing is simply the end.
+    wider = broaden(query.what) if not found.listings and not cursor else ""
     if wider:
         broadened_from, query.what = query.what, wider
-        found = adzuna.search(settings, query.what, query.where, page, job_type, work_mode)
+        found = jsearch.search(settings, query.what, query.where, None, job_type, work_mode)
     return JobSearchOut(
         method_version=METHOD_VERSION,
-        provider="adzuna",
-        country=settings.adzuna_country,
-        attribution_url=adzuna.site_url(settings),
+        provider="jsearch",
+        country=settings.jsearch_country,
         resume_id=resume.id,
         resume_version=version.version,
         query=query,
@@ -120,17 +124,16 @@ def jobs_for_resume(
             if target is not None
             else None
         ),
-        page=page,
-        total=found.total,
         results=[
             JobListingOut(
-                **r.listing.__dict__,
+                **{**r.listing.__dict__, "description": r.listing.description[:DESCRIPTION_CHARS]},
                 shown_skills=r.shown,
                 listed_skills=r.listed,
                 missing_skills=r.missing,
             )
             for r in rank(found.listings, content)
         ],
+        next_cursor=found.cursor,
     )
 
 

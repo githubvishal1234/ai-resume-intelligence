@@ -2620,8 +2620,14 @@ export interface components {
             salary_min: number | null;
             /** Salary Max */
             salary_max: number | null;
-            /** Contract Time */
-            contract_time: string | null;
+            /** Salary Period */
+            salary_period: string | null;
+            /** Employment Type */
+            employment_type: string | null;
+            /** Remote */
+            remote: boolean;
+            /** Publisher */
+            publisher: string | null;
             /** Shown Skills */
             shown_skills: string[];
             /** Listed Skills */
@@ -2651,8 +2657,6 @@ export interface components {
             provider: string;
             /** Country */
             country: string;
-            /** Attribution Url */
-            attribution_url: string;
             /**
              * Resume Id
              * Format: uuid
@@ -2664,12 +2668,10 @@ export interface components {
             /** Broadened From */
             broadened_from: string | null;
             target_job: components["schemas"]["TargetJobOut"] | null;
-            /** Page */
-            page: number;
-            /** Total */
-            total: number;
             /** Results */
             results: components["schemas"]["JobListingOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** JobSkill */
         JobSkill: {
@@ -5173,8 +5175,8 @@ export interface operations {
             query?: {
                 what?: string | null;
                 where?: string | null;
-                page?: number;
-                job_type?: ("full_time" | "part_time" | "contract" | "permanent") | null;
+                cursor?: string | null;
+                job_type?: ("full_time" | "part_time" | "contract" | "internship") | null;
                 work_mode?: ("remote" | "hybrid" | "onsite") | null;
             };
             header?: never;

@@ -6,7 +6,7 @@
 2. Start SQL Server, the backend and the frontend ([RUN.md](RUN.md), section 5). Open http://localhost:5173.
 3. Check the keys in `backend/.env` (never show this file on screen):
    - `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` (Groq): tailoring, cover letters, the assistant.
-   - `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`: live openings on Find Jobs.
+   - `JSEARCH_API_KEY`: live openings on Find Jobs.
    - Settings shows how many AI requests you have used today. Each account gets `AI_DAILY_LIMIT_PER_USER` (100) AI requests a day.
 4. Sign in with your demo account and run the whole flow once. This also warms up the AI provider.
 5. Keep these ready: a resume PDF or DOCX, and one real job description copied from a posting.
@@ -31,7 +31,7 @@
 ## If something goes wrong
 
 - **The AI is slow or fails:** wait for it, or press *Try again*. The rule-based parts (import, analysis, match) never need AI.
-- **Find Jobs shows "isn't set up yet":** the Adzuna keys are missing, or the backend wasn't restarted after you added them. The job-site buttons still work.
+- **Find Jobs shows "isn't set up yet":** the JSearch key is missing, or the backend wasn't restarted after you added it. The job-site buttons still work.
 - **An exact title finds nothing:** the page widens the search and says so.
 - **Indeed or Glassdoor shows a robot check:** those sites check new browsers. Click through it, or use LinkedIn or Naukri instead.
 - **"You have used all of today's AI requests":** sign in with a second demo account, or raise `AI_DAILY_LIMIT_PER_USER` and restart the backend.
@@ -39,5 +39,5 @@
 ## Questions to expect
 
 - *Does it auto-apply?* No, on purpose. Job sites forbid bots, and blind applying hurts response rates. Apply Assist prepares everything, and you press submit.
-- *Where do the jobs come from?* Adzuna's licensed API. LinkedIn, Naukri, Indeed and the others open as their own searches. The app never scrapes them.
+- *Where do the jobs come from?* JSearch, which collects live openings through Google for Jobs. LinkedIn, Naukri, Indeed and the others open as their own searches. The app never scrapes them.
 - *Is my data sent anywhere?* Only to the AI provider when you press an AI button, and the app says so first.

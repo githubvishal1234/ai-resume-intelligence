@@ -4,16 +4,21 @@ import { api } from "./apiClient";
 
 export type JobSearch = components["schemas"]["JobSearchOut"];
 export type JobListing = components["schemas"]["JobListingOut"];
-export type JobSearchParams = { resumeId: string; what?: string; where?: string; type?: JobType; mode?: WorkMode; page: number };
+export type JobSearchParams = { resumeId: string; what?: string; where?: string; type?: JobType; mode?: WorkMode; cursor?: string };
 
 export const jobSearchService = {
-  /** Live openings for a resume. `what`/`where` left out = the resume's own title and city. */
-  search: ({ resumeId, what, where, type, mode, page }: JobSearchParams) => {
-    const query = new URLSearchParams({ page: String(page) });
+  /**
+   * One page of live openings for a resume. `what`/`where` left out = the resume's own title and
+   * city; `cursor` is the previous page's `next_cursor`.
+   */
+  search: ({ resumeId, what, where, type, mode, cursor }: JobSearchParams) => {
+    const query = new URLSearchParams();
     if (what !== undefined) query.set("what", what);
     if (where !== undefined) query.set("where", where);
     if (type) query.set("job_type", type);
     if (mode) query.set("work_mode", mode);
-    return api.get<JobSearch>(`/resumes/${resumeId}/jobs?${query}`);
+    if (cursor) query.set("cursor", cursor);
+    const qs = query.toString();
+    return api.get<JobSearch>(`/resumes/${resumeId}/jobs${qs ? `?${qs}` : ""}`);
   },
 };
