@@ -5,6 +5,7 @@ from app.models.billing import BillingEvent, Subscription
 from app.models.cover_letter import CoverLetter
 from app.models.interview import InterviewPrep, PracticeAnswer, PracticeSession
 from app.models.job import Job
+from app.models.job_search import JobSearchUsage
 from app.models.match import JobMatch
 from app.models.password_reset import PasswordResetToken
 from app.models.proof import ProofTask
@@ -23,6 +24,7 @@ __all__ = [
     "CoverLetter",
     "InterviewPrep",
     "Job",
+    "JobSearchUsage",
     "JobMatch",
     "Notification",
     "PasswordResetToken",

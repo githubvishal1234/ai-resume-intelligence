@@ -17,7 +17,7 @@ from app.core.errors import AppError
 from app.core.ratelimit import RateLimiter
 from app.jobsearch import jsearch
 from app.jobsearch.ranking import METHOD_VERSION, broaden, default_query, rank
-from app.models import Job, Resume, TailoringSession
+from app.models import Job, JobSearchUsage, Resume, TailoringSession
 from app.resumes.content import ResumeContent
 from app.resumes.router import get_resume_service
 from app.resumes.service import ResumeService
@@ -105,12 +105,14 @@ def jobs_for_resume(
         raise NoSearchWords()
     _limiter.check(str(auth.user.id))
     found = jsearch.search(settings, query.what, query.where, cursor, job_type, work_mode)
+    _count_call(service.db, auth.user.id)
     broadened_from = None
     # Only a first page is widened: a later page with nothing is simply the end.
     wider = broaden(query.what) if not found.listings and not cursor else ""
     if wider:
         broadened_from, query.what = query.what, wider
         found = jsearch.search(settings, query.what, query.where, None, job_type, work_mode)
+        _count_call(service.db, auth.user.id)
     return JobSearchOut(
         method_version=METHOD_VERSION,
         provider="jsearch",
@@ -135,6 +137,12 @@ def jobs_for_resume(
         ],
         next_cursor=found.cursor,
     )
+
+
+def _count_call(db: Session, user_id: uuid.UUID) -> None:
+    """One paid page of openings, for the admin's usage view. No search words are kept."""
+    db.add(JobSearchUsage(owner_id=user_id))
+    db.commit()
 
 
 def _target_job(db: Session, resume: Resume) -> Job | None:

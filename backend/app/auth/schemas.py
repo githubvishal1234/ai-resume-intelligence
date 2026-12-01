@@ -30,6 +30,7 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str
+    is_admin: bool = False
 
 
 class SessionOut(BaseModel):

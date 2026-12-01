@@ -117,6 +117,10 @@ class AccountService:
 
     def delete_account(self, password: str) -> None:
         self._require_password(password, "account.deleted", "password")
+        self.erase()
+
+    def erase(self, admin_id: uuid.UUID | None = None) -> None:
+        """Deletes `self.user` and everything they own. `admin_id`: an admin is deleting them."""
         # Stop Pro charges before anything is deleted; if that fails, nothing is deleted.
         BillingService(self.db, self.settings, self.user, self.request_id).cancel_now_for_deletion()
         user_id = self.user.id
@@ -137,6 +141,15 @@ class AccountService:
             resource_id=str(user_id),
             details={"files": str(len(keys))},
         )
+        if admin_id is not None:
+            self.audit.record(
+                action="admin.user_deleted",
+                outcome="success",
+                actor_user_id=admin_id,
+                request_id=self.request_id,
+                resource_type="user",
+                resource_id=str(user_id),
+            )
         self.db.commit()
         for key in keys:
             try:
