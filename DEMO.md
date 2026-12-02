@@ -11,6 +11,18 @@
 4. Sign in with your demo account and run the whole flow once. This also warms up the AI provider.
 5. Keep these ready: a resume PDF or DOCX, and one real job description copied from a posting.
 
+## Demo accounts (local database only)
+
+All use the project's test password: the `PASSWORD` value in `frontend/e2e/helpers.ts`.
+Never use these on a real server; there, everyone signs up with their own password.
+
+| Role | Sign in at | Email |
+|---|---|---|
+| Job seeker (also the local admin) | `/login` | `e2e-audit-20261110@example.com` |
+| Recruiter (Acme Analytics, one job with two applicants) | `/recruiter/login` | `recruiter-demo@example.com` |
+
+Candidates apply without an account, through a job's link (`/careers/...`, shown on the job's page).
+
 ## The flow
 
 | # | Screen | What to show | What to say |
