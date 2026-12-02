@@ -17,6 +17,8 @@ from app.jobsearch.router import router as jobsearch_router
 from app.matching.router import router as matching_router
 from app.output.router import router as output_router
 from app.proofs.router import router as proofs_router
+from app.recruiting.router import public_router as careers_router
+from app.recruiting.router import router as recruiter_router
 from app.resumes.router import router as resumes_router
 from app.search.router import router as search_router
 from app.stories.router import router as stories_router
@@ -27,6 +29,8 @@ api_router.include_router(health.router)
 api_router.include_router(auth_router)
 api_router.include_router(account_router)
 api_router.include_router(admin_router)
+api_router.include_router(recruiter_router)
+api_router.include_router(careers_router)
 api_router.include_router(system.router)
 api_router.include_router(resumes_router)
 api_router.include_router(jobsearch_router)

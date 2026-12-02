@@ -9,6 +9,7 @@ from app.models.job_search import JobSearchUsage
 from app.models.match import JobMatch
 from app.models.password_reset import PasswordResetToken
 from app.models.proof import ProofTask
+from app.models.recruiting import JobApplicant, RecruiterJob
 from app.models.resume import Resume, ResumeFile, ResumeImport, ResumeVersion
 from app.models.session import UserSession
 from app.models.story import Story
@@ -24,6 +25,7 @@ __all__ = [
     "CoverLetter",
     "InterviewPrep",
     "Job",
+    "JobApplicant",
     "JobSearchUsage",
     "JobMatch",
     "Notification",
@@ -31,6 +33,7 @@ __all__ = [
     "PracticeAnswer",
     "PracticeSession",
     "ProofTask",
+    "RecruiterJob",
     "Resume",
     "ResumeFile",
     "ResumeImport",

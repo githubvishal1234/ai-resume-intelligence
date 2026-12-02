@@ -29,6 +29,27 @@ export const routes: RouteObject[] = [
   { path: "/welcome", HydrateFallback: AppLoading, ...page(() => import("@/pages/LandingPage"), "LandingPage") },
   { path: "/pricing", HydrateFallback: AppLoading, ...page(() => import("@/pages/PricingPage"), "PricingPage") },
   { path: "/templates", HydrateFallback: AppLoading, ...page(() => import("@/pages/TemplatesPage"), "TemplatesPage") },
+  // The public page behind a recruiter's apply link: no account, separate from both apps.
+  { path: "/careers/:token", HydrateFallback: AppLoading, ...page(() => import("@/pages/careers/CareersPage"), "CareersPage") },
+  // The recruiter portal: its own sign-in and frame, separate from the job seeker app.
+  {
+    HydrateFallback: AppLoading,
+    ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterAuthLayout"),
+    children: [
+      { path: "/recruiter/login", ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterLoginPage") },
+      { path: "/recruiter/register", ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterRegisterPage") },
+    ],
+  },
+  {
+    HydrateFallback: AppLoading,
+    ...page(() => import("@/pages/recruiter/RecruiterShell"), "RecruiterShell"),
+    children: [
+      { path: "/recruiter", ...page(() => import("@/pages/recruiter/RecruiterJobPages"), "RecruiterJobsPage") },
+      { path: "/recruiter/jobs/new", ...page(() => import("@/pages/recruiter/RecruiterJobPages"), "RecruiterNewJobPage") },
+      { path: "/recruiter/jobs/:jobId", ...page(() => import("@/pages/recruiter/RecruiterJobPages"), "RecruiterJobPage") },
+      { path: "/recruiter/applicants/:applicantId", ...page(() => import("@/pages/recruiter/RecruiterJobPages"), "RecruiterApplicantPage") },
+    ],
+  },
   {
     HydrateFallback: AppLoading,
     element: <RedirectIfAuthed />,

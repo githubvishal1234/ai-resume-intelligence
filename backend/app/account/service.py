@@ -23,7 +23,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, NotFound
 from app.core.security import hash_password, verify_password
 from app.db import cleanup
-from app.models import AuditLog, ResumeFile, User, UserSession
+from app.models import AuditLog, JobApplicant, RecruiterJob, ResumeFile, User, UserSession
 from app.storage.base import StorageBackend
 
 logger = logging.getLogger(__name__)
@@ -129,6 +129,14 @@ class AccountService:
         )
         if self.storage.exists(photo_key(user_id)):
             keys.append(photo_key(user_id))
+        # A recruiter's applicants' resumes go with their jobs.
+        keys += list(
+            self.db.scalars(
+                select(JobApplicant.file_key)
+                .join(RecruiterJob, RecruiterJob.id == JobApplicant.job_id)
+                .where(RecruiterJob.owner_id == user_id)
+            )
+        )
         cleanup.account(self.db, user_id)
         self.db.execute(delete(User).where(User.id == user_id))
         # Kept without the user: the audit trail records that a deletion happened, not who.

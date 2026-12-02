@@ -22,6 +22,8 @@ export function RequireAuth() {
     if (location.pathname === "/" && !wasSignedIn) return <Navigate to="/welcome" replace />;
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
+  // Recruiter accounts use their own portal, never the job seeker app.
+  if (session.data.user.account_type === "recruiter") return <Navigate to="/recruiter" replace />;
   return <Outlet />;
 }
 
@@ -36,6 +38,7 @@ export function RedirectIfAuthed() {
     // re-renders before the sign-in form's own navigate runs, so it has to know the way too.
     const from = (location.state as { from?: string } | null)?.from;
     const back = from && from.startsWith("/") && !from.startsWith("//") ? from : "/";
+    if (session.data.user.account_type === "recruiter") return <Navigate to="/recruiter" replace />;
     return <Navigate to={wantsPro ? "/pricing?join=pro" : back} replace />;
   }
   return <Outlet />;

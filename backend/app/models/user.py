@@ -21,6 +21,7 @@ class User(TimestampMixin, Base):
             "email = LOWER(email) COLLATE Latin1_General_CS_AS", name="email_lowercase"
         ),
         CheckConstraint("LEN(display_name) > 0", name="display_name_not_empty"),
+        CheckConstraint("account_type in ('candidate','recruiter')", name="account_type_valid"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -30,6 +31,11 @@ class User(TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("1"))
     # Platform admin (Cortracker staff), granted only by command: python -m app.admin.grant
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("0"))
+    # "candidate" (job seeker, main app) or "recruiter" (/recruiter portal), set at sign-up.
+    account_type: Mapped[str] = mapped_column(
+        Unicode(16), nullable=False, server_default=text("'candidate'")
+    )
+    company_name: Mapped[str | None] = mapped_column(Unicode(200))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Answers the user reuses on application forms (Apply Assist): [{label, value}, ...].
     # Deferred: loaded only when read, so every request that loads a user doesn't carry it.

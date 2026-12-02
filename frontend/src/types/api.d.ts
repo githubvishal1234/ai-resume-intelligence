@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register/recruiter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Recruiter
+         * @description A recruiter account: the /recruiter portal only, never the job seeker app.
+         */
+        post: operations["register_recruiter_api_v1_auth_register_recruiter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -422,6 +442,129 @@ export interface paths {
         put?: never;
         /** Delete User */
         post: operations["delete_user_api_v1_admin_users__user_id__delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Jobs */
+        get: operations["list_jobs_api_v1_recruiter_jobs_get"];
+        put?: never;
+        /** Create Job */
+        post: operations["create_job_api_v1_recruiter_jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_api_v1_recruiter_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Job */
+        delete: operations["delete_job_api_v1_recruiter_jobs__job_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Job */
+        patch: operations["update_job_api_v1_recruiter_jobs__job_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/recruiter/jobs/{job_id}/applicants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Applicants */
+        get: operations["list_applicants_api_v1_recruiter_jobs__job_id__applicants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/applicants/{applicant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Applicant */
+        get: operations["get_applicant_api_v1_recruiter_applicants__applicant_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Applicant */
+        patch: operations["update_applicant_api_v1_recruiter_applicants__applicant_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/recruiter/applicants/{applicant_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Resume */
+        get: operations["download_resume_api_v1_recruiter_applicants__applicant_id__resume_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/careers/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Job */
+        get: operations["public_job_api_v1_careers__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/careers/{token}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply */
+        post: operations["apply_api_v1_careers__token__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1862,6 +2005,90 @@ export interface components {
             /** Checks */
             checks: components["schemas"]["CheckOut"][];
         };
+        /** ApplicantOut */
+        ApplicantOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Phone */
+            phone: string | null;
+            /** Score */
+            score: number;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Required Met */
+            required_met: number;
+            /** Required Total */
+            required_total: number;
+            /** Missing Skills */
+            missing_skills: string[];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** File Name */
+            file_name: string;
+            /** Notes */
+            notes: string | null;
+            /** Match */
+            match: {
+                [key: string]: unknown;
+            };
+            /** Resume */
+            resume: {
+                [key: string]: unknown;
+            };
+        };
+        /** ApplicantPatch */
+        ApplicantPatch: {
+            /** Status */
+            status?: ("new" | "shortlisted" | "rejected" | "hired") | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** ApplicantSummaryOut */
+        ApplicantSummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Phone */
+            phone: string | null;
+            /** Score */
+            score: number;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Required Met */
+            required_met: number;
+            /** Required Total */
+            required_total: number;
+            /** Missing Skills */
+            missing_skills: string[];
+        };
         /** ApplicationDetailOut */
         ApplicationDetailOut: {
             /**
@@ -1988,6 +2215,13 @@ export interface components {
              */
             updated_at: string;
         };
+        /** AppliedOut */
+        AppliedOut: {
+            /** Job Title */
+            job_title: string;
+            /** Company */
+            company: string;
+        };
         /** ApplyAnswer */
         ApplyAnswer: {
             /** Label */
@@ -2092,6 +2326,22 @@ export interface components {
             /** Ai Daily Limit */
             ai_daily_limit: number;
             subscription: components["schemas"]["SubscriptionOut"] | null;
+        };
+        /** Body_apply_api_v1_careers__token__apply_post */
+        Body_apply_api_v1_careers__token__apply_post: {
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Consent */
+            consent: boolean;
+            /**
+             * File
+             * @description PDF, DOCX or TXT resume
+             */
+            file: string;
+            /** Phone */
+            phone?: string | null;
         };
         /** Body_put_photo_api_v1_account_photo_put */
         Body_put_photo_api_v1_account_photo_put: {
@@ -3448,6 +3698,23 @@ export interface components {
             /** Evidence Status */
             evidence_status?: ("strong" | "partial" | "missing") | null;
         };
+        /** PublicJobOut */
+        PublicJobOut: {
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Description */
+            description: string;
+            /** Open */
+            open: boolean;
+            /** Employment Type */
+            employment_type: string | null;
+            /** Work Mode */
+            work_mode: string | null;
+        };
         /** Question */
         Question: {
             /** Id */
@@ -3480,6 +3747,119 @@ export interface components {
             resume_text?: string | null;
             /** Job Text */
             job_text: string;
+        };
+        /** RecruiterJobIn */
+        RecruiterJobIn: {
+            /** Title */
+            title: string;
+            /** Company */
+            company?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Description */
+            description: string;
+        };
+        /** RecruiterJobOut */
+        RecruiterJobOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Applicants */
+            applicants: number;
+            /** New Applicants */
+            new_applicants: number;
+            /** Description */
+            description: string;
+            /** Apply Token */
+            apply_token: string;
+            /** Seniority */
+            seniority: string | null;
+            /** Years Experience Min */
+            years_experience_min: number | null;
+            /** Employment Type */
+            employment_type: string | null;
+            /** Work Mode */
+            work_mode: string | null;
+            /** Salary */
+            salary: string | null;
+            /** Requirements */
+            requirements: components["schemas"]["RecruiterRequirementOut"][];
+            /** Required Skills */
+            required_skills: string[];
+            /** Preferred Skills */
+            preferred_skills: string[];
+        };
+        /** RecruiterJobPatch */
+        RecruiterJobPatch: {
+            /** Title */
+            title?: string | null;
+            /** Location */
+            location?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Status */
+            status?: ("open" | "closed") | null;
+        };
+        /** RecruiterJobSummaryOut */
+        RecruiterJobSummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Company */
+            company: string;
+            /** Location */
+            location: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Applicants */
+            applicants: number;
+            /** New Applicants */
+            new_applicants: number;
+        };
+        /** RecruiterRegisterRequest */
+        RecruiterRegisterRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /** Display Name */
+            display_name: string;
+            /** Company Name */
+            company_name: string;
+        };
+        /** RecruiterRequirementOut */
+        RecruiterRequirementOut: {
+            /** Text */
+            text: string;
+            /** Tier */
+            tier: string;
         };
         /** RegisterRequest */
         RegisterRequest: {
@@ -4209,6 +4589,13 @@ export interface components {
              * @default false
              */
             is_admin: boolean;
+            /**
+             * Account Type
+             * @default candidate
+             */
+            account_type: string;
+            /** Company Name */
+            company_name?: string | null;
         };
         /** UserPageOut */
         UserPageOut: {
@@ -4347,6 +4734,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_recruiter_api_v1_auth_register_recruiter_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruiterRegisterRequest"];
             };
         };
         responses: {
@@ -5029,6 +5449,350 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_jobs_api_v1_recruiter_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruiterJobSummaryOut"][];
+                };
+            };
+        };
+    };
+    create_job_api_v1_recruiter_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruiterJobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruiterJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_api_v1_recruiter_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruiterJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_job_api_v1_recruiter_jobs__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_job_api_v1_recruiter_jobs__job_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruiterJobPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruiterJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_applicants_api_v1_recruiter_jobs__job_id__applicants_get: {
+        parameters: {
+            query?: {
+                status?: ("new" | "shortlisted" | "rejected" | "hired") | null;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantSummaryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_applicant_api_v1_recruiter_applicants__applicant_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_applicant_api_v1_recruiter_applicants__applicant_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicantPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_resume_api_v1_recruiter_applicants__applicant_id__resume_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_job_api_v1_careers__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_api_v1_careers__token__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_apply_api_v1_careers__token__apply_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppliedOut"];
+                };
             };
             /** @description Validation Error */
             422: {

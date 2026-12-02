@@ -13,6 +13,7 @@ from app.auth.schemas import (
     LoginRequest,
     PasswordResetConfirm,
     PasswordResetRequest,
+    RecruiterRegisterRequest,
     RegisterRequest,
     SessionOut,
     UserOut,
@@ -80,6 +81,28 @@ def register(
         password=body.password,
         display_name=body.display_name,
         user_agent=request.headers.get("user-agent"),
+    )
+    _set_cookie(response, issued, settings)
+    return _session_out(issued)
+
+
+@router.post("/register/recruiter", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
+def register_recruiter(
+    body: RecruiterRegisterRequest,
+    request: Request,
+    response: Response,
+    service: Annotated[AuthService, Depends(get_auth_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SessionOut:
+    """A recruiter account: the /recruiter portal only, never the job seeker app."""
+    _limiter("register", settings).check(_client_ip(request))
+    issued = service.register(
+        email=body.email,
+        password=body.password,
+        display_name=body.display_name,
+        user_agent=request.headers.get("user-agent"),
+        account_type="recruiter",
+        company_name=body.company_name,
     )
     _set_cookie(response, issued, settings)
     return _session_out(issued)

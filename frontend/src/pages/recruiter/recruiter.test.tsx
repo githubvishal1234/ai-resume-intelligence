@@ -1,0 +1,124 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { mockApi, renderApp, SESSION } from "@/test/utils";
+
+const RECRUITER = { ...SESSION, user: { ...SESSION.user, account_type: "recruiter", company_name: "Acme Analytics" } };
+const CANDIDATE = { ...SESSION, user: { ...SESSION.user, account_type: "candidate", company_name: null } };
+const JOB = {
+  id: "j1", title: "Senior Backend Engineer", company: "Acme Analytics", location: "Pune", status: "open", created_at: "2026-12-01T05:00:00Z",
+  applicants: 2, new_applicants: 1, description: "Build APIs.", apply_token: "tok-123", seniority: "Senior", years_experience_min: 5,
+  employment_type: "Full-time", work_mode: "Hybrid", salary: null,
+  requirements: [{ text: "Strong Python and FastAPI.", tier: "required" }], required_skills: ["Python", "FastAPI"], preferred_skills: ["Terraform"],
+};
+const person = (id: string, name: string, score: number, extra: Record<string, unknown> = {}) => ({
+  id, name, email: `${id}@example.com`, phone: null, score, status: "new", created_at: "2026-12-01T06:00:00Z",
+  required_met: 3, required_total: 4, missing_skills: ["Django"], ...extra,
+});
+
+describe("Recruiter portal", () => {
+  it("signs a recruiter up on its own page and opens the portal", async () => {
+    const { calls } = mockApi([
+      { path: "/auth/me", status: 401, body: { code: "AUTH_REQUIRED", message: "x", request_id: "r" } },
+      { method: "POST", path: "/auth/register/recruiter", status: 201, body: RECRUITER },
+      { path: "/recruiter/jobs", body: [] },
+    ]);
+    const { router } = renderApp("/recruiter/register");
+    expect(await screen.findByRole("heading", { name: "Create a recruiter account" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Your name"), "Rhea");
+    await userEvent.type(screen.getByLabelText("Company"), "Acme Analytics");
+    await userEvent.type(screen.getByLabelText("Work email"), "hr@acme.example");
+    await userEvent.type(screen.getByLabelText("Password"), "correct-horse-battery");
+    await userEvent.type(screen.getByLabelText("Confirm password"), "correct-horse-battery");
+    await userEvent.click(screen.getByRole("button", { name: "Create recruiter account" }));
+    expect(await screen.findByRole("heading", { name: "Your jobs" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/recruiter");
+    const sent = calls.find((c) => c.path === "/auth/register/recruiter")!.body as Record<string, string>;
+    expect(sent).toEqual({ display_name: "Rhea", company_name: "Acme Analytics", email: "hr@acme.example", password: "correct-horse-battery" });
+  });
+
+  it("keeps the two apps apart: recruiters go to the portal, job seekers are turned away from it", async () => {
+    mockApi([{ path: "/auth/me", body: RECRUITER }, { path: "/recruiter/jobs", body: [] }]);
+    const { router } = renderApp("/");
+    expect(await screen.findByRole("heading", { name: "Your jobs" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/recruiter");
+  });
+
+  it("tells a job seeker the portal is for recruiter accounts", async () => {
+    const { calls } = mockApi([{ path: "/auth/me", body: CANDIDATE }]);
+    renderApp("/recruiter");
+    expect(await screen.findByText("This area is for recruiter accounts")).toBeInTheDocument();
+    expect(calls.some((c) => c.path.startsWith("/recruiter"))).toBe(false);
+  });
+
+  it("shows a job's apply link and its applicants, best match first", async () => {
+    mockApi([
+      { path: "/auth/me", body: RECRUITER },
+      { path: "/recruiter/jobs/j1", body: JOB },
+      { path: "/recruiter/jobs/j1/applicants", body: [person("a1", "Priya Raman", 82), person("a2", "Arjun Rao", 61, { status: "shortlisted" })] },
+      { path: "/recruiter/jobs/j1/applicants?status=shortlisted", body: [person("a2", "Arjun Rao", 61, { status: "shortlisted" })] },
+    ]);
+    renderApp("/recruiter/jobs/j1");
+    expect(await screen.findByRole("heading", { name: "Senior Backend Engineer" })).toBeInTheDocument();
+    expect(screen.getByText(/\/careers\/tok-123$/)).toBeInTheDocument();
+    const rows = await screen.findAllByRole("listitem");
+    const ranked = rows.filter((li) => within(li).queryByText(/meets/));
+    expect(within(ranked[0]!).getByText(/Priya Raman/)).toBeInTheDocument();
+    expect(within(ranked[0]!).getByText("Django")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Shortlisted" }));
+    expect(await screen.findByText(/Arjun Rao/)).toBeInTheDocument();
+    expect(screen.queryByText(/Priya Raman/)).not.toBeInTheDocument();
+  });
+
+  it("moves an applicant to shortlisted", async () => {
+    const detail = {
+      ...person("a1", "Priya Raman", 82), job_id: "j1", job_title: "Senior Backend Engineer", file_name: "priya.pdf", notes: null,
+      match: { requirements: [{ requirement_id: "r1", text: "Strong Python and FastAPI.", tier: "required", status: "strong", reason: "Used in roles.", evidence: [{ label: "Acme", excerpt: "Built FastAPI services" }] }], subscores: [] },
+      resume: { summary: "Backend engineer.", skills: [{ name: "Python" }], experience: [] },
+    };
+    const { calls } = mockApi([
+      { path: "/auth/me", body: RECRUITER },
+      { path: "/recruiter/applicants/a1", body: detail },
+      { method: "PATCH", path: "/recruiter/applicants/a1", body: { ...detail, status: "shortlisted" } },
+    ]);
+    renderApp("/recruiter/applicants/a1");
+    expect(await screen.findByText("“Built FastAPI services”", { exact: false })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Shortlisted" }));
+    expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ status: "shortlisted" });
+  });
+});
+
+describe("Public apply page", () => {
+  const PUBLIC = { title: "Senior Backend Engineer", company: "Acme Analytics", location: "Pune", description: "Build APIs.", open: true, employment_type: "Full-time", work_mode: null };
+
+  it("lets anyone apply with a resume after agreeing to share it", async () => {
+    const { calls } = mockApi([
+      { path: "/auth/me", status: 401, body: { code: "AUTH_REQUIRED", message: "x", request_id: "r" } },
+      { path: "/careers/tok-123", body: PUBLIC },
+      { method: "POST", path: "/careers/tok-123/apply", status: 201, body: { job_title: "Senior Backend Engineer", company: "Acme Analytics" } },
+    ]);
+    renderApp("/careers/tok-123");
+    expect(await screen.findByRole("heading", { name: "Senior Backend Engineer" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Full name"), "Priya Raman");
+    await userEvent.type(screen.getByLabelText("Email"), "priya@example.com");
+    await userEvent.upload(screen.getByLabelText("Resume"), new File(["Priya resume"], "priya.txt", { type: "text/plain" }));
+    expect(screen.getByRole("button", { name: /Send application/ })).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(screen.getByRole("button", { name: "Send application" }));
+    expect(await screen.findByRole("heading", { name: "Application sent" })).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST" && c.path === "/careers/tok-123/apply")).toBe(true);
+  });
+
+  it("says when applications are closed, or the link is wrong", async () => {
+    mockApi([
+      { path: "/careers/closed", body: { ...PUBLIC, open: false } },
+      { path: "/careers/nope", status: 404, body: { code: "NOT_FOUND", message: "Not found", request_id: "r" } },
+    ]);
+    const { unmount } = renderApp("/careers/closed");
+    expect(await screen.findByText("Applications are closed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send application" })).not.toBeInTheDocument();
+    unmount();
+    renderApp("/careers/nope");
+    expect(await screen.findByText("This job link isn't valid")).toBeInTheDocument();
+  });
+});

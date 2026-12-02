@@ -3,6 +3,7 @@ import { api, setCsrfToken } from "./apiClient";
 
 export type SessionInfo = components["schemas"]["SessionOut"];
 export type RegisterInput = components["schemas"]["RegisterRequest"];
+export type RecruiterRegisterInput = components["schemas"]["RecruiterRegisterRequest"];
 export type LoginInput = components["schemas"]["LoginRequest"];
 export type AuthOptions = components["schemas"]["AuthOptionsOut"];
 export type ResetConfirmInput = components["schemas"]["PasswordResetConfirm"];
@@ -17,6 +18,8 @@ export const authService = {
   login: async (input: LoginInput) => remember(await api.post<SessionInfo>("/auth/login", input)),
   register: async (input: RegisterInput) =>
     remember(await api.post<SessionInfo>("/auth/register", input)),
+  registerRecruiter: async (input: RecruiterRegisterInput) =>
+    remember(await api.post<SessionInfo>("/auth/register/recruiter", input)),
   logout: async () => {
     await api.post<void>("/auth/logout");
     setCsrfToken(null);

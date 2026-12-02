@@ -19,6 +19,18 @@ class RegisterRequest(BaseModel):
         return value
 
 
+class RecruiterRegisterRequest(RegisterRequest):
+    company_name: str = Field(min_length=1, max_length=200)
+
+    @field_validator("company_name")
+    @classmethod
+    def _strip_company(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Company name cannot be blank.")
+        return value
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
@@ -31,6 +43,8 @@ class UserOut(BaseModel):
     email: str
     display_name: str
     is_admin: bool = False
+    account_type: str = "candidate"
+    company_name: str | None = None
 
 
 class SessionOut(BaseModel):
