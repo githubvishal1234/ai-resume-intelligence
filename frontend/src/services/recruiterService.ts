@@ -1,21 +1,51 @@
 import type { components } from "@/types/api";
 import { api, apiUrl } from "./apiClient";
 
-export type RecruiterJobSummary = components["schemas"]["RecruiterJobSummaryOut"];
-export type RecruiterJob = components["schemas"]["RecruiterJobOut"];
-export type RecruiterJobInput = components["schemas"]["RecruiterJobIn"];
-export type RecruiterJobPatch = components["schemas"]["RecruiterJobPatch"];
-export type ApplicantSummary = components["schemas"]["ApplicantSummaryOut"];
-export type Applicant = components["schemas"]["ApplicantOut"];
-export type ApplicantStatus = "new" | "shortlisted" | "rejected" | "hired";
-export type PublicJob = components["schemas"]["PublicJobOut"];
+type S = components["schemas"];
+export type RecruiterJobSummary = S["RecruiterJobSummaryOut"];
+export type RecruiterJob = S["RecruiterJobOut"];
+export type RecruiterJobInput = S["RecruiterJobIn"];
+export type RecruiterJobPatch = S["RecruiterJobPatch"];
+export type ApplicantSummary = S["ApplicantSummaryOut"];
+export type Applicant = S["ApplicantOut"];
+export type VendorClient = S["ClientOut"];
+export type PoolCandidate = S["PoolCandidateOut"];
+export type PoolUpload = S["PoolUploadOut"];
+export type PoolMatch = S["PoolMatchOut"];
+export type PublicJob = S["PublicJobOut"];
+export type ClientJob = S["ClientJobOut"];
+export type ClientJobDetail = S["ClientJobDetailOut"];
+export type ClientCandidate = S["ClientCandidateOut"];
+export type ClientCandidateDetail = S["ClientCandidateDetailOut"];
 
-export const APPLICANT_STATUSES: [ApplicantStatus, string][] = [
+/** Where a person is in a requirement's pipeline (the vendor's side). */
+export type PipelineStatus = "new" | "contacted" | "interested" | "not_interested" | "forwarded" | "rejected";
+export const PIPELINE: [PipelineStatus, string][] = [
   ["new", "New"],
-  ["shortlisted", "Shortlisted"],
+  ["contacted", "Contacted"],
+  ["interested", "Interested"],
+  ["not_interested", "Not interested"],
+  ["forwarded", "Forwarded"],
   ["rejected", "Rejected"],
-  ["hired", "Hired"],
 ];
+/** What the vendor sets directly; "Interested" comes from recording consent, "Forwarded" from forwarding. */
+export type VendorStatus = "new" | "contacted" | "not_interested" | "rejected";
+export const VENDOR_STATUSES: [VendorStatus, string][] = [
+  ["new", "New"],
+  ["contacted", "Contacted"],
+  ["not_interested", "Not interested"],
+  ["rejected", "Rejected"],
+];
+/** The client company's decision on a forwarded profile. */
+export type Decision = "interview" | "selected" | "rejected";
+export const DECISIONS: [Decision, string][] = [
+  ["interview", "Interview"],
+  ["selected", "Selected"],
+  ["rejected", "Rejected"],
+];
+export const pipelineLabel = (s: string) => PIPELINE.find(([v]) => v === s)?.[1] ?? s;
+export const decisionLabel = (s: string | null | undefined) =>
+  !s || s === "pending" ? "Awaiting client" : (DECISIONS.find(([v]) => v === s)?.[1] ?? s);
 
 export const recruiterService = {
   jobs: () => api.get<RecruiterJobSummary[]>("/recruiter/jobs"),
@@ -23,15 +53,45 @@ export const recruiterService = {
   createJob: (input: RecruiterJobInput) => api.post<RecruiterJob>("/recruiter/jobs", input),
   updateJob: (id: string, patch: RecruiterJobPatch) => api.patch<RecruiterJob>(`/recruiter/jobs/${id}`, patch),
   deleteJob: (id: string) => api.delete<void>(`/recruiter/jobs/${id}`),
-  applicants: (jobId: string, status?: ApplicantStatus) =>
+  matches: (jobId: string) => api.get<PoolMatch[]>(`/recruiter/jobs/${jobId}/matches`),
+  addToPipeline: (jobId: string, poolCandidateId: string) =>
+    api.post<Applicant>(`/recruiter/jobs/${jobId}/pipeline`, { pool_candidate_id: poolCandidateId }),
+  applicants: (jobId: string, status?: PipelineStatus) =>
     api.get<ApplicantSummary[]>(`/recruiter/jobs/${jobId}/applicants${status ? `?status=${status}` : ""}`),
   applicant: (id: string) => api.get<Applicant>(`/recruiter/applicants/${id}`),
-  updateApplicant: (id: string, patch: { status?: ApplicantStatus; notes?: string }) =>
+  updateApplicant: (id: string, patch: { status?: VendorStatus; notes?: string }) =>
     api.patch<Applicant>(`/recruiter/applicants/${id}`, patch),
+  recordConsent: (id: string, note: string) => api.post<Applicant>(`/recruiter/applicants/${id}/consent`, { note }),
+  forward: (id: string) => api.post<Applicant>(`/recruiter/applicants/${id}/forward`),
   resumeUrl: (id: string) => apiUrl(`/recruiter/applicants/${id}/resume`),
+  clients: () => api.get<VendorClient[]>("/recruiter/clients"),
+  createClient: (name: string) => api.post<VendorClient>("/recruiter/clients", { name }),
+  resetInvite: (id: string) => api.post<VendorClient>(`/recruiter/clients/${id}/invite`),
+  deleteClient: (id: string) => api.delete<void>(`/recruiter/clients/${id}`),
+  pool: (q = "") => api.get<PoolCandidate[]>(`/recruiter/pool${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
+  uploadPool: (files: File[]) => {
+    const form = new FormData();
+    for (const file of files) form.append("files", file);
+    return api.post<PoolUpload>("/recruiter/pool", form);
+  },
+  updatePool: (id: string, patch: { name?: string; email?: string; phone?: string }) =>
+    api.patch<PoolCandidate>(`/recruiter/pool/${id}`, patch),
+  deletePool: (id: string) => api.delete<void>(`/recruiter/pool/${id}`),
+  poolResumeUrl: (id: string) => apiUrl(`/recruiter/pool/${id}/resume`),
 };
 
-/** The public side of a posting: anyone with the link, no account. */
+/** The client company's portal. */
+export const clientService = {
+  jobs: () => api.get<ClientJob[]>("/client/jobs"),
+  job: (id: string) => api.get<ClientJobDetail>(`/client/jobs/${id}`),
+  candidates: (jobId: string) => api.get<ClientCandidate[]>(`/client/jobs/${jobId}/candidates`),
+  candidate: (id: string) => api.get<ClientCandidateDetail>(`/client/candidates/${id}`),
+  decide: (id: string, patch: { client_status?: Decision; client_feedback?: string }) =>
+    api.patch<ClientCandidateDetail>(`/client/candidates/${id}`, patch),
+  invite: (token: string) => api.get<{ client_name: string; vendor_company: string | null }>(`/client-invites/${encodeURIComponent(token)}`),
+};
+
+/** The public side of a requirement: anyone with the link, no account. */
 export const careersService = {
   job: (token: string) => api.get<PublicJob>(`/careers/${encodeURIComponent(token)}`),
   apply: (token: string, input: { name: string; email: string; phone: string; consent: boolean; file: File }) => {
@@ -45,7 +105,6 @@ export const careersService = {
   },
 };
 
-/** The full public link a recruiter shares, e.g. https://corcareer.in/careers/abc… */
-export function applyLink(token: string): string {
-  return `${window.location.origin}/careers/${token}`;
-}
+/** Full links for sharing, on whatever address the app runs. */
+export const applyLink = (token: string) => `${window.location.origin}/careers/${token}`;
+export const inviteLink = (token: string) => `${window.location.origin}/client/join/${token}`;

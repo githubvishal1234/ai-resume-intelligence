@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearAllDrafts } from "@/lib/draftStorage";
 import { ApiError } from "@/services/apiClient";
-import { authService, type LoginInput, type RegisterInput, type ResetConfirmInput, type SessionInfo, type RecruiterRegisterInput } from "@/services/authService";
+import { authService, type LoginInput, type RegisterInput, type ResetConfirmInput, type SessionInfo, type RecruiterRegisterInput, type ClientRegisterInput } from "@/services/authService";
 
 export const SESSION_KEY = ["session"] as const;
 
@@ -42,6 +42,14 @@ export function useRegisterRecruiter() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: RecruiterRegisterInput) => authService.registerRecruiter(input),
+    onSuccess: (session) => client.setQueryData(SESSION_KEY, session),
+  });
+}
+
+export function useRegisterClient() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ClientRegisterInput) => authService.registerClient(input),
     onSuccess: (session) => client.setQueryData(SESSION_KEY, session),
   });
 }

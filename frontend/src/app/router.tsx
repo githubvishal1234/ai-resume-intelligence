@@ -48,6 +48,26 @@ export const routes: RouteObject[] = [
       { path: "/recruiter/jobs/new", ...page(() => import("@/pages/recruiter/RecruiterJobPages"), "RecruiterNewJobPage") },
       { path: "/recruiter/jobs/:jobId", ...page(() => import("@/pages/recruiter/RecruiterJobPages"), "RecruiterJobPage") },
       { path: "/recruiter/applicants/:applicantId", ...page(() => import("@/pages/recruiter/RecruiterJobPages"), "RecruiterApplicantPage") },
+      { path: "/recruiter/clients", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterClientsPage") },
+      { path: "/recruiter/pool", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterPoolPage") },
+    ],
+  },
+  // The client company (employer) portal: its own sign-in, joined through the vendor's invite.
+  {
+    HydrateFallback: AppLoading,
+    ...page(() => import("@/pages/client/ClientPages"), "ClientAuthLayout"),
+    children: [
+      { path: "/client/login", ...page(() => import("@/pages/client/ClientPages"), "ClientLoginPage") },
+      { path: "/client/join/:token", ...page(() => import("@/pages/client/ClientPages"), "ClientJoinPage") },
+    ],
+  },
+  {
+    HydrateFallback: AppLoading,
+    ...page(() => import("@/pages/client/ClientPages"), "ClientShell"),
+    children: [
+      { path: "/client", ...page(() => import("@/pages/client/ClientPages"), "ClientJobsPage") },
+      { path: "/client/jobs/:jobId", ...page(() => import("@/pages/client/ClientPages"), "ClientJobPage") },
+      { path: "/client/candidates/:candidateId", ...page(() => import("@/pages/client/ClientPages"), "ClientCandidatePage") },
     ],
   },
   {

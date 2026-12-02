@@ -191,7 +191,7 @@ class PoolUploadOut(BaseModel):
     failed: list[PoolUploadFailure]
 
 
-class MatchOut(BaseModel):
+class PoolMatchOut(BaseModel):
     candidate: PoolCandidateOut
     score: int
     required_met: int
@@ -260,7 +260,7 @@ class ClientCandidateDetailOut(ClientCandidateOut):
     profile: dict[str, Any]
 
 
-class DecisionIn(BaseModel):
+class ClientDecisionIn(BaseModel):
     client_status: Decision | None = None
     client_feedback: str | None = Field(default=None, max_length=4000)
 
@@ -479,13 +479,13 @@ def delete_job(job_id: uuid.UUID, recruiter: Recruiter, service: Service) -> Non
     service.delete_job(recruiter, job_id)
 
 
-@router.get("/jobs/{job_id}/matches", response_model=list[MatchOut])
-def job_matches(job_id: uuid.UUID, recruiter: Recruiter, service: Service) -> list[MatchOut]:
+@router.get("/jobs/{job_id}/matches", response_model=list[PoolMatchOut])
+def job_matches(job_id: uuid.UUID, recruiter: Recruiter, service: Service) -> list[PoolMatchOut]:
     out = []
     for candidate, score, result in service.matches(recruiter, job_id):
         met, total, missing = required_summary(result)
         out.append(
-            MatchOut(
+            PoolMatchOut(
                 candidate=_pool_out(candidate),
                 score=score,
                 required_met=met,
@@ -690,7 +690,7 @@ def client_candidate(
 
 @client_router.patch("/candidates/{applicant_id}", response_model=ClientCandidateDetailOut)
 def decide(
-    applicant_id: uuid.UUID, body: DecisionIn, user: ClientUser, service: Service
+    applicant_id: uuid.UUID, body: ClientDecisionIn, user: ClientUser, service: Service
 ) -> ClientCandidateDetailOut:
     service.decide(user, applicant_id, decision=body.client_status, feedback=body.client_feedback)
     return _client_detail(*service.forwarded_one(user, applicant_id))

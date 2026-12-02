@@ -24,6 +24,7 @@ export function RequireAuth() {
   }
   // Recruiter accounts use their own portal, never the job seeker app.
   if (session.data.user.account_type === "recruiter") return <Navigate to="/recruiter" replace />;
+  if (session.data.user.account_type === "client") return <Navigate to="/client" replace />;
   return <Outlet />;
 }
 
@@ -39,6 +40,7 @@ export function RedirectIfAuthed() {
     const from = (location.state as { from?: string } | null)?.from;
     const back = from && from.startsWith("/") && !from.startsWith("//") ? from : "/";
     if (session.data.user.account_type === "recruiter") return <Navigate to="/recruiter" replace />;
+    if (session.data.user.account_type === "client") return <Navigate to="/client" replace />;
     return <Navigate to={wantsPro ? "/pricing?join=pro" : back} replace />;
   }
   return <Outlet />;

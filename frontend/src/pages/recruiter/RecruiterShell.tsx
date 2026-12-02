@@ -1,11 +1,18 @@
-import { Briefcase, LogOut } from "lucide-react";
-import { Link, Navigate, NavLink, Outlet, ScrollRestoration } from "react-router-dom";
+import { Briefcase, Building2, LogOut, Users } from "lucide-react";
+import { Link, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, PageLoading } from "@/components/ui/States";
 import { useLogout, useSession } from "@/hooks/useSession";
 import { cn } from "@/lib/cn";
+
+// Requirements is the home page, so it stays highlighted on a requirement and its candidates.
+const NAV = [
+  { to: "/recruiter", label: "Requirements", icon: Briefcase },
+  { to: "/recruiter/clients", label: "Clients", icon: Building2 },
+  { to: "/recruiter/pool", label: "Talent pool", icon: Users },
+];
 
 /**
  * The recruiter portal's frame: its own header and navigation, separate from the job seeker
@@ -14,6 +21,7 @@ import { cn } from "@/lib/cn";
 export function RecruiterShell() {
   const session = useSession();
   const logout = useLogout();
+  const { pathname } = useLocation();
   if (session.isPending) return <div className="p-6"><PageLoading label="Checking your session" /></div>;
   if (!session.data) return <Navigate to="/recruiter/login" replace />;
   const user = session.data.user;
@@ -22,8 +30,8 @@ export function RecruiterShell() {
       <div className="mx-auto max-w-xl p-6 pt-16">
         <EmptyState
           title="This area is for recruiter accounts"
-          description="You're signed in with a job seeker account. Recruiters sign in separately."
-          action={<ButtonLink to="/" variant="primary">Back to my dashboard</ButtonLink>}
+          description={user.account_type === "client" ? "You're signed in with a client company account." : "You're signed in with a job seeker account. Recruiters sign in separately."}
+          action={<ButtonLink to={user.account_type === "client" ? "/client" : "/"} variant="primary">{user.account_type === "client" ? "Go to my company's portal" : "Back to my dashboard"}</ButtonLink>}
         />
       </div>
     );
@@ -36,19 +44,23 @@ export function RecruiterShell() {
             <BrandMark />
             <span className="hidden rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed sm:inline">for Recruiters</span>
           </Link>
-          <nav aria-label="Recruiter" className="ml-2">
-            <NavLink
-              to="/recruiter"
-              end={false}
-              className={({ isActive }) =>
-                cn(
-                  "inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-body-md transition-colors",
-                  isActive ? "bg-primary-fixed font-medium text-on-primary-fixed" : "text-on-surface-variant hover:bg-surface-container-low",
-                )
-              }
-            >
-              <Briefcase className="size-4" aria-hidden /> Jobs
-            </NavLink>
+          <nav aria-label="Recruiter" className="ml-2 flex gap-1">
+            {NAV.map(({ to, label, icon: Icon }) => {
+              const active = to === "/recruiter" ? !/^\/recruiter\/(clients|pool)/.test(pathname) : pathname.startsWith(to);
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-body-md transition-colors",
+                    active ? "bg-primary-fixed font-medium text-on-primary-fixed" : "text-on-surface-variant hover:bg-surface-container-low",
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden /> <span className="hidden sm:inline">{label}</span>
+                </Link>
+              );
+            })}
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <span className="hidden max-w-56 truncate text-label-md text-on-surface-variant md:inline">

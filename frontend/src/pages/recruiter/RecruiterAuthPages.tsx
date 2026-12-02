@@ -14,9 +14,9 @@ import { applyServerErrors } from "@/lib/formErrors";
 import { PASSWORD_MIN } from "@/pages/auth/RegisterPage";
 
 const PROMISES = [
-  { icon: Link2, title: "Post a job, share one link", body: "Candidates apply with their resume. No account needed on their side." },
-  { icon: Users, title: "Applicants ranked by evidence", body: "Each resume is matched to your requirements, with the lines that prove each one." },
-  { icon: ListChecks, title: "Shortlist in one place", body: "Move people from new to shortlisted, rejected or hired, with your notes." },
+  { icon: Link2, title: "Your clients' requirements in one place", body: "Paste each client's JD; candidates can also apply through a link." },
+  { icon: Users, title: "Your talent pool, matched", body: "Every resume you hold is ranked against each requirement, with the lines that prove it." },
+  { icon: ListChecks, title: "Forward with consent", body: "Record each candidate's interest, forward them, and see the client's decision." },
 ];
 
 /** The recruiter portal's own sign-in pages: separate from the job seeker sign-in at /login. */
@@ -83,7 +83,11 @@ export function RecruiterLoginPage() {
       if (session.user.account_type !== "recruiter") {
         // A job seeker's account: sign it out again and point them to their own sign-in.
         await logout.mutateAsync();
-        setFormError("This is a job seeker account. Use the job seeker sign-in instead.");
+        setFormError(
+          session.user.account_type === "client"
+            ? "This is a client company account. Use the client sign-in instead."
+            : "This is a job seeker account. Use the job seeker sign-in instead.",
+        );
         return;
       }
       navigate("/recruiter", { replace: true });
@@ -94,7 +98,7 @@ export function RecruiterLoginPage() {
   return (
     <>
       <h1 className="font-display text-headline-lg text-on-surface">Recruiter sign-in</h1>
-      <p className="mt-1 text-body-md text-on-surface-variant">Manage your job postings and applicants.</p>
+      <p className="mt-1 text-body-md text-on-surface-variant">For staffing vendors: your clients, requirements and talent pool.</p>
       {formError ? (
         <Notice tone="critical" title="Could not sign in" className="mt-5">{formError}</Notice>
       ) : null}
@@ -158,7 +162,7 @@ export function RecruiterRegisterPage() {
   return (
     <>
       <h1 className="font-display text-headline-lg text-on-surface">Create a recruiter account</h1>
-      <p className="mt-1 text-body-md text-on-surface-variant">Post jobs, share an apply link, and review ranked applicants.</p>
+      <p className="mt-1 text-body-md text-on-surface-variant">For staffing vendors who fill requirements for client companies.</p>
       {formError ? (
         <Notice tone="critical" title="Could not create the account" className="mt-5">{formError}</Notice>
       ) : null}

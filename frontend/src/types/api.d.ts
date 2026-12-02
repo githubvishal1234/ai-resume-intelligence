@@ -84,6 +84,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register/client": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Client
+         * @description A client company's account, joined through its vendor's invite link: /client only.
+         */
+        post: operations["register_client_api_v1_auth_register_client_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -448,6 +468,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recruiter/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Clients */
+        get: operations["list_clients_api_v1_recruiter_clients_get"];
+        put?: never;
+        /** Create Client */
+        post: operations["create_client_api_v1_recruiter_clients_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/clients/{client_id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Invite */
+        post: operations["reset_invite_api_v1_recruiter_clients__client_id__invite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Client */
+        delete: operations["delete_client_api_v1_recruiter_clients__client_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recruiter/jobs": {
         parameters: {
             query?: never;
@@ -485,6 +557,40 @@ export interface paths {
         patch: operations["update_job_api_v1_recruiter_jobs__job_id__patch"];
         trace?: never;
     };
+    "/api/v1/recruiter/jobs/{job_id}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job Matches */
+        get: operations["job_matches_api_v1_recruiter_jobs__job_id__matches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/jobs/{job_id}/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add To Pipeline */
+        post: operations["add_to_pipeline_api_v1_recruiter_jobs__job_id__pipeline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recruiter/jobs/{job_id}/applicants": {
         parameters: {
             query?: never;
@@ -520,6 +626,40 @@ export interface paths {
         patch: operations["update_applicant_api_v1_recruiter_applicants__applicant_id__patch"];
         trace?: never;
     };
+    "/api/v1/recruiter/applicants/{applicant_id}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Consent */
+        post: operations["record_consent_api_v1_recruiter_applicants__applicant_id__consent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/applicants/{applicant_id}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forward */
+        post: operations["forward_api_v1_recruiter_applicants__applicant_id__forward_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recruiter/applicants/{applicant_id}/resume": {
         parameters: {
             query?: never;
@@ -529,6 +669,59 @@ export interface paths {
         };
         /** Download Resume */
         get: operations["download_resume_api_v1_recruiter_applicants__applicant_id__resume_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/pool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pool */
+        get: operations["list_pool_api_v1_recruiter_pool_get"];
+        put?: never;
+        /** Upload Pool */
+        post: operations["upload_pool_api_v1_recruiter_pool_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/pool/{candidate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Pool */
+        delete: operations["delete_pool_api_v1_recruiter_pool__candidate_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Pool */
+        patch: operations["update_pool_api_v1_recruiter_pool__candidate_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/recruiter/pool/{candidate_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Pool Resume */
+        get: operations["download_pool_resume_api_v1_recruiter_pool__candidate_id__resume_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -565,6 +758,92 @@ export interface paths {
         put?: never;
         /** Apply */
         post: operations["apply_api_v1_careers__token__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client Jobs */
+        get: operations["client_jobs_api_v1_client_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client Job */
+        get: operations["client_job_api_v1_client_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/jobs/{job_id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client Candidates */
+        get: operations["client_candidates_api_v1_client_jobs__job_id__candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client/candidates/{applicant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Client Candidate */
+        get: operations["client_candidate_api_v1_client_candidates__applicant_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Decide */
+        patch: operations["decide_api_v1_client_candidates__applicant_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/client-invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invite */
+        get: operations["invite_api_v1_client_invites__token__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1913,6 +2192,14 @@ export interface components {
             /** Note */
             note: string;
         };
+        /** AddToPipelineIn */
+        AddToPipelineIn: {
+            /**
+             * Pool Candidate Id
+             * Format: uuid
+             */
+            pool_candidate_id: string;
+        };
         /** AdminUserOut */
         AdminUserOut: {
             /**
@@ -2022,6 +2309,8 @@ export interface components {
             score: number;
             /** Status */
             status: string;
+            /** Source */
+            source: string;
             /**
              * Created At
              * Format: date-time
@@ -2033,6 +2322,14 @@ export interface components {
             required_total: number;
             /** Missing Skills */
             missing_skills: string[];
+            /** Consent At */
+            consent_at: string | null;
+            /** Forwarded At */
+            forwarded_at: string | null;
+            /** Client Status */
+            client_status: string | null;
+            /** Client Feedback */
+            client_feedback: string | null;
             /**
              * Job Id
              * Format: uuid
@@ -2040,10 +2337,14 @@ export interface components {
             job_id: string;
             /** Job Title */
             job_title: string;
+            /** Client Name */
+            client_name: string | null;
             /** File Name */
             file_name: string;
             /** Notes */
             notes: string | null;
+            /** Consent Note */
+            consent_note: string | null;
             /** Match */
             match: {
                 [key: string]: unknown;
@@ -2056,7 +2357,7 @@ export interface components {
         /** ApplicantPatch */
         ApplicantPatch: {
             /** Status */
-            status?: ("new" | "shortlisted" | "rejected" | "hired") | null;
+            status?: ("new" | "contacted" | "not_interested" | "rejected") | null;
             /** Notes */
             notes?: string | null;
         };
@@ -2077,6 +2378,8 @@ export interface components {
             score: number;
             /** Status */
             status: string;
+            /** Source */
+            source: string;
             /**
              * Created At
              * Format: date-time
@@ -2088,6 +2391,14 @@ export interface components {
             required_total: number;
             /** Missing Skills */
             missing_skills: string[];
+            /** Consent At */
+            consent_at: string | null;
+            /** Forwarded At */
+            forwarded_at: string | null;
+            /** Client Status */
+            client_status: string | null;
+            /** Client Feedback */
+            client_feedback: string | null;
         };
         /** ApplicationDetailOut */
         ApplicationDetailOut: {
@@ -2367,6 +2678,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_upload_pool_api_v1_recruiter_pool_post */
+        Body_upload_pool_api_v1_recruiter_pool_post: {
+            /**
+             * Files
+             * @description Up to 20 PDF, DOCX or TXT resumes
+             */
+            files: string[];
+        };
         /** Body_upload_resume_api_v1_resumes_imports_post */
         Body_upload_resume_api_v1_resumes_imports_post: {
             /**
@@ -2534,6 +2853,182 @@ export interface components {
              */
             interval: "monthly" | "yearly";
         };
+        /** ClientCandidateDetailOut */
+        ClientCandidateDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Score */
+            score: number;
+            /** Required Met */
+            required_met: number;
+            /** Required Total */
+            required_total: number;
+            /** Missing Skills */
+            missing_skills: string[];
+            /**
+             * Forwarded At
+             * Format: date-time
+             */
+            forwarded_at: string;
+            /** Client Status */
+            client_status: string;
+            /** Client Feedback */
+            client_feedback: string | null;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Match */
+            match: {
+                [key: string]: unknown;
+            };
+            /** Profile */
+            profile: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ClientCandidateOut
+         * @description A forwarded profile as the client sees it: no email, phone, links or file.
+         */
+        ClientCandidateOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Score */
+            score: number;
+            /** Required Met */
+            required_met: number;
+            /** Required Total */
+            required_total: number;
+            /** Missing Skills */
+            missing_skills: string[];
+            /**
+             * Forwarded At
+             * Format: date-time
+             */
+            forwarded_at: string;
+            /** Client Status */
+            client_status: string;
+            /** Client Feedback */
+            client_feedback: string | null;
+        };
+        /** ClientDecisionIn */
+        ClientDecisionIn: {
+            /** Client Status */
+            client_status?: ("interview" | "selected" | "rejected") | null;
+            /** Client Feedback */
+            client_feedback?: string | null;
+        };
+        /** ClientIn */
+        ClientIn: {
+            /** Name */
+            name: string;
+        };
+        /** ClientJobDetailOut */
+        ClientJobDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Location */
+            location: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Forwarded */
+            forwarded: number;
+            /** Decided */
+            decided: number;
+            /** Vendor Company */
+            vendor_company: string | null;
+            /** Description */
+            description: string;
+            /** Requirements */
+            requirements: components["schemas"]["RecruiterRequirementOut"][];
+        };
+        /** ClientJobOut */
+        ClientJobOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Location */
+            location: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Forwarded */
+            forwarded: number;
+            /** Decided */
+            decided: number;
+            /** Vendor Company */
+            vendor_company: string | null;
+        };
+        /** ClientOut */
+        ClientOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Invite Token */
+            invite_token: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Jobs */
+            jobs: number;
+            /** Members */
+            members: number;
+        };
+        /**
+         * ClientRegisterRequest
+         * @description A client company's staff member joining through the vendor's invite link.
+         */
+        ClientRegisterRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /** Display Name */
+            display_name: string;
+            /** Invite Token */
+            invite_token: string;
+        };
         /** ConfirmImportIn */
         ConfirmImportIn: {
             content: components["schemas"]["ResumeContent"];
@@ -2562,6 +3057,11 @@ export interface components {
              * @default
              */
             where: string;
+        };
+        /** ConsentIn */
+        ConsentIn: {
+            /** Note */
+            note?: string | null;
         };
         /** Contact */
         Contact: {
@@ -2926,6 +3426,13 @@ export interface components {
             /** Warnings */
             warnings: string[];
             ai?: components["schemas"]["AiParseOut"] | null;
+        };
+        /** InviteOut */
+        InviteOut: {
+            /** Client Name */
+            client_name: string;
+            /** Vendor Company */
+            vendor_company: string | null;
         };
         /** JobAnalysis */
         JobAnalysis: {
@@ -3469,6 +3976,68 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** PoolCandidateOut */
+        PoolCandidateOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string | null;
+            /** Phone */
+            phone: string | null;
+            /** File Name */
+            file_name: string;
+            /** Source */
+            source: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Headline */
+            headline: string | null;
+            /** Skills */
+            skills: string[];
+        };
+        /** PoolMatchOut */
+        PoolMatchOut: {
+            candidate: components["schemas"]["PoolCandidateOut"];
+            /** Score */
+            score: number;
+            /** Required Met */
+            required_met: number;
+            /** Required Total */
+            required_total: number;
+            /** Missing Skills */
+            missing_skills: string[];
+        };
+        /** PoolPatch */
+        PoolPatch: {
+            /** Name */
+            name?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+        };
+        /** PoolUploadFailure */
+        PoolUploadFailure: {
+            /** File Name */
+            file_name: string;
+            /** Message */
+            message: string;
+        };
+        /** PoolUploadOut */
+        PoolUploadOut: {
+            /** Added */
+            added: components["schemas"]["PoolCandidateOut"][];
+            /** Failed */
+            failed: components["schemas"]["PoolUploadFailure"][];
+        };
         /** PracticeAnswerOut */
         PracticeAnswerOut: {
             /** Question Id */
@@ -3758,6 +4327,8 @@ export interface components {
             location?: string | null;
             /** Description */
             description: string;
+            /** Client Id */
+            client_id?: string | null;
         };
         /** RecruiterJobOut */
         RecruiterJobOut: {
@@ -3779,6 +4350,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Client Id */
+            client_id: string | null;
+            /** Client Name */
+            client_name: string | null;
             /** Applicants */
             applicants: number;
             /** New Applicants */
@@ -3814,6 +4389,8 @@ export interface components {
             description?: string | null;
             /** Status */
             status?: ("open" | "closed") | null;
+            /** Client Id */
+            client_id?: string | null;
         };
         /** RecruiterJobSummaryOut */
         RecruiterJobSummaryOut: {
@@ -3835,6 +4412,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Client Id */
+            client_id: string | null;
+            /** Client Name */
+            client_name: string | null;
             /** Applicants */
             applicants: number;
             /** New Applicants */
@@ -4790,6 +5371,39 @@ export interface operations {
             };
         };
     };
+    register_client_api_v1_auth_register_client_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientRegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_api_v1_auth_login_post: {
         parameters: {
             query?: never;
@@ -5461,6 +6075,119 @@ export interface operations {
             };
         };
     };
+    list_clients_api_v1_recruiter_clients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOut"][];
+                };
+            };
+        };
+    };
+    create_client_api_v1_recruiter_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_invite_api_v1_recruiter_clients__client_id__invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_client_api_v1_recruiter_clients__client_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_jobs_api_v1_recruiter_jobs_get: {
         parameters: {
             query?: never;
@@ -5609,10 +6336,76 @@ export interface operations {
             };
         };
     };
+    job_matches_api_v1_recruiter_jobs__job_id__matches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolMatchOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_to_pipeline_api_v1_recruiter_jobs__job_id__pipeline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddToPipelineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_applicants_api_v1_recruiter_jobs__job_id__applicants_get: {
         parameters: {
             query?: {
-                status?: ("new" | "shortlisted" | "rejected" | "hired") | null;
+                status?: string | null;
             };
             header?: never;
             path: {
@@ -5708,12 +6501,237 @@ export interface operations {
             };
         };
     };
+    record_consent_api_v1_recruiter_applicants__applicant_id__consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forward_api_v1_recruiter_applicants__applicant_id__forward_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_resume_api_v1_recruiter_applicants__applicant_id__resume_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pool_api_v1_recruiter_pool_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolCandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_pool_api_v1_recruiter_pool_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_pool_api_v1_recruiter_pool_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolUploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_pool_api_v1_recruiter_pool__candidate_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_pool_api_v1_recruiter_pool__candidate_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PoolPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolCandidateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_pool_resume_api_v1_recruiter_pool__candidate_id__resume_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidate_id: string;
             };
             cookie?: never;
         };
@@ -5792,6 +6810,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppliedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_jobs_api_v1_client_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientJobOut"][];
+                };
+            };
+        };
+    };
+    client_job_api_v1_client_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientJobDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_candidates_api_v1_client_jobs__job_id__candidates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_candidate_api_v1_client_candidates__applicant_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCandidateDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_api_v1_client_candidates__applicant_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCandidateDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_api_v1_client_invites__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"];
                 };
             };
             /** @description Validation Error */
