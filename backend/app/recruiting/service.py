@@ -613,7 +613,7 @@ class RecruitingService:
             email=email,
             phone=phone,
         )
-        # No relationship() links the two, so insert the pool row before the applicant that points at it.
+        # No relationship() links them: insert the pool row before the applicant pointing at it.
         self.db.flush()
         person = JobApplicant(
             id=uuid.uuid4(),
