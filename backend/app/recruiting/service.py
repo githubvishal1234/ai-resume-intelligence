@@ -1,14 +1,18 @@
-"""Recruiter jobs and applicants. Every read and change is limited to the recruiter's own jobs."""
+"""Vendor requirements, clients, talent pool and pipeline; and what a client company sees.
+
+Every read and change is limited to the caller's own data: a vendor to its own clients,
+requirements and pool; a client user to profiles forwarded to their own company.
+"""
 
 from __future__ import annotations
 
 import logging
 import secrets
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,7 +20,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, NotFound
 from app.jobs.analyzer import JobAnalysis, analyze_job
 from app.matching.matcher import match
-from app.models import JobApplicant, RecruiterJob, User
+from app.models import Client, JobApplicant, PoolCandidate, RecruiterJob, User
 from app.resumes.content import ResumeContent
 from app.resumes.extraction import extract_text, safe_display_name
 from app.resumes.parser import parse_resume
@@ -24,7 +28,11 @@ from app.storage.base import StorageBackend
 
 logger = logging.getLogger(__name__)
 
-STATUSES = ("new", "shortlisted", "rejected", "hired")
+# What the vendor can set directly; "interested" comes from recording consent, "forwarded"
+# from forwarding.
+VENDOR_STATUSES = ("new", "contacted", "not_interested", "rejected")
+CLIENT_DECISIONS = ("interview", "selected", "rejected")
+MATCH_LIMIT = 25
 
 
 class JobClosed(AppError):
@@ -45,6 +53,24 @@ class ConsentRequired(AppError):
     message = "Please agree to share your details with this employer."
 
 
+class AlreadyInPipeline(AppError):
+    status_code = 409
+    code = "ALREADY_IN_PIPELINE"
+    message = "This candidate is already in this requirement's pipeline."
+
+
+class EmailNeeded(AppError):
+    status_code = 422
+    code = "CANDIDATE_EMAIL_NEEDED"
+    message = "Add the candidate's email first: it's how you'll reach them."
+
+
+class ForwardNotAllowed(AppError):
+    status_code = 409
+    code = "FORWARD_NOT_ALLOWED"
+    message = "Record the candidate's interest and consent first, and set the requirement's client."
+
+
 def _score(content: ResumeContent, analysis: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     result = match(content, JobAnalysis.model_validate(analysis), date.today())
     return result.overall, result.model_dump(mode="json")
@@ -54,15 +80,110 @@ def file_key(job_id: uuid.UUID, applicant_id: uuid.UUID, name: str) -> str:
     return f"applicants/{job_id}/{applicant_id}/{safe_display_name(name)}"
 
 
+def pool_key(vendor_id: uuid.UUID, candidate_id: uuid.UUID, name: str) -> str:
+    return f"pool/{vendor_id}/{candidate_id}/{safe_display_name(name)}"
+
+
+def required_summary(m: dict[str, Any]) -> tuple[int, int, list[str]]:
+    """(required met, required total, required skills missing) from a stored match."""
+    required = [r for r in m.get("requirements", []) if r.get("tier") == "required"]
+    missing = [
+        s["skill"]
+        for s in m.get("skills", [])
+        if s.get("status") == "missing"
+        and s.get("tier") == "required"
+        and not s.get("covered_by_alternative")
+    ]
+    return sum(1 for r in required if r.get("status") == "strong"), len(required), missing
+
+
 class RecruitingService:
     def __init__(self, db: Session, settings: Settings, storage: StorageBackend) -> None:
         self.db = db
         self.settings = settings
         self.storage = storage
 
-    # ---- jobs (recruiter) ----------------------------------------------------------------
+    def _drop_files(self, keys: list[str]) -> None:
+        for key in keys:
+            try:
+                self.storage.delete(key)
+            except Exception:  # the rows are gone; a leftover file is logged, not fatal
+                logger.warning("recruiting: stored file not removed", extra={"key": key})
+
+    # ---- clients (vendor) ----------------------------------------------------------------
+    def clients(self, vendor: User) -> list[tuple[Client, int, int]]:
+        """Each client with its requirement count and how many of its staff have joined."""
+        rows = list(
+            self.db.scalars(
+                select(Client).where(Client.vendor_id == vendor.id).order_by(Client.name)
+            )
+        )
+        ids = [c.id for c in rows]
+        jobs = (
+            dict(
+                self.db.execute(
+                    select(RecruiterJob.client_id, func.count())
+                    .where(RecruiterJob.client_id.in_(ids))
+                    .group_by(RecruiterJob.client_id)
+                ).all()
+            )
+            if ids
+            else {}
+        )
+        members = (
+            dict(
+                self.db.execute(
+                    select(User.client_id, func.count())
+                    .where(User.client_id.in_(ids))
+                    .group_by(User.client_id)
+                ).all()
+            )
+            if ids
+            else {}
+        )
+        return [(c, int(jobs.get(c.id, 0)), int(members.get(c.id, 0))) for c in rows]
+
+    def client(self, vendor: User, client_id: uuid.UUID) -> Client:
+        client = self.db.get(Client, client_id)
+        if client is None or client.vendor_id != vendor.id:
+            raise NotFound()
+        return client
+
+    def create_client(self, vendor: User, name: str) -> Client:
+        client = Client(vendor_id=vendor.id, name=name, invite_token=secrets.token_urlsafe(24))
+        self.db.add(client)
+        self.db.commit()
+        return client
+
+    def reset_invite(self, vendor: User, client_id: uuid.UUID) -> Client:
+        """A new invite link; the old one stops working. People who joined keep access."""
+        client = self.client(vendor, client_id)
+        client.invite_token = secrets.token_urlsafe(24)
+        self.db.commit()
+        return client
+
+    def delete_client(self, vendor: User, client_id: uuid.UUID) -> None:
+        """Removes the client and its staff accounts; its requirements stay, without a client."""
+        client = self.client(vendor, client_id)
+        self.db.execute(delete(User).where(User.client_id == client.id))
+        self.db.execute(
+            update(RecruiterJob).where(RecruiterJob.client_id == client.id).values(client_id=None)
+        )
+        self.db.delete(client)
+        self.db.commit()
+
+    def invite(self, token: str) -> tuple[Client, User]:
+        client = self.db.scalar(select(Client).where(Client.invite_token == token))
+        if client is None:
+            raise NotFound()
+        vendor = self.db.get(User, client.vendor_id)
+        if vendor is None:
+            raise NotFound()
+        return client, vendor
+
+    # ---- requirements (vendor) -----------------------------------------------------------
     def jobs(self, owner: User) -> list[tuple[RecruiterJob, int, int]]:
-        """Each job with its applicant count and how many are still new."""
+        """Each requirement with its pipeline size and how many are still new."""
         rows = list(
             self.db.scalars(
                 select(RecruiterJob)
@@ -87,6 +208,10 @@ class RecruitingService:
             raise NotFound()
         return job
 
+    def client_name(self, client_id: uuid.UUID | None) -> str | None:
+        client = self.db.get(Client, client_id) if client_id else None
+        return client.name if client else None
+
     def create_job(
         self,
         owner: User,
@@ -95,10 +220,16 @@ class RecruitingService:
         company: str | None,
         location: str | None,
         description: str,
+        client_id: uuid.UUID | None = None,
     ) -> RecruiterJob:
-        company_name = (company or owner.company_name or "").strip() or "Our company"
+        client = self.client(owner, client_id) if client_id else None
+        # The posting shows the client's name when there is one: it's their job.
+        company_name = (
+            (client.name if client else None) or company or owner.company_name or ""
+        ).strip() or "Our company"
         job = RecruiterJob(
             owner_id=owner.id,
+            client_id=client.id if client else None,
             title=title,
             company=company_name,
             location=location or None,
@@ -119,6 +250,7 @@ class RecruitingService:
         location: str | None = None,
         description: str | None = None,
         status: str | None = None,
+        client_id: uuid.UUID | None = None,
     ) -> RecruiterJob:
         job = self.job(owner, job_id)
         if title is not None:
@@ -127,15 +259,18 @@ class RecruitingService:
             job.location = location or None
         if status is not None:
             job.status = status
+        if client_id is not None:
+            client = self.client(owner, client_id)
+            job.client_id, job.company = client.id, client.name
         if description is not None and description != job.description:
             job.description = description
             job.analysis = analyze_job(description, job.title, job.company).model_dump(mode="json")
-            # The requirements changed, so every applicant is scored again against them.
-            for applicant in self.db.scalars(
+            # The requirements changed, so everyone in the pipeline is scored again.
+            for person in self.db.scalars(
                 select(JobApplicant).where(JobApplicant.job_id == job.id)
             ):
-                content = ResumeContent.model_validate(applicant.resume_content)
-                applicant.score, applicant.match = _score(content, job.analysis)
+                content = ResumeContent.model_validate(person.resume_content)
+                person.score, person.match = _score(content, job.analysis)
         self.db.commit()
         return job
 
@@ -146,13 +281,175 @@ class RecruitingService:
         )
         self.db.delete(job)
         self.db.commit()
-        for key in keys:
-            try:
-                self.storage.delete(key)
-            except Exception:  # the rows are gone; a leftover file is logged, not fatal
-                logger.warning("recruiting: applicant file not removed", extra={"key": key})
+        self._drop_files(keys)
 
-    # ---- applicants (recruiter) ----------------------------------------------------------
+    # ---- talent pool (vendor) ------------------------------------------------------------
+    def pool(self, vendor: User, q: str = "") -> list[PoolCandidate]:
+        query = select(PoolCandidate).where(PoolCandidate.vendor_id == vendor.id)
+        if q.strip():
+            term = q.strip()
+            query = query.where(
+                or_(PoolCandidate.name.contains(term), PoolCandidate.email.contains(term))
+            )
+        return list(self.db.scalars(query.order_by(PoolCandidate.created_at.desc())))
+
+    def pool_candidate(self, vendor: User, candidate_id: uuid.UUID) -> PoolCandidate:
+        candidate = self.db.get(PoolCandidate, candidate_id)
+        if candidate is None or candidate.vendor_id != vendor.id:
+            raise NotFound()
+        return candidate
+
+    def _upsert_pool(
+        self,
+        vendor_id: uuid.UUID,
+        *,
+        content: ResumeContent,
+        filename: str,
+        data: bytes,
+        source: str,
+        name: str | None = None,
+        email: str | None = None,
+        phone: str | None = None,
+    ) -> PoolCandidate:
+        """Adds a resume to the pool, or refreshes the one with the same email."""
+        email = (email or content.contact.email or "").strip().lower() or None
+        existing = (
+            self.db.scalar(
+                select(PoolCandidate).where(
+                    PoolCandidate.vendor_id == vendor_id, PoolCandidate.email == email
+                )
+            )
+            if email
+            else None
+        )
+        candidate = existing or PoolCandidate(id=uuid.uuid4(), vendor_id=vendor_id, source=source)
+        old_key = existing.file_key if existing else None
+        candidate.name = (name or content.contact.full_name or "").strip()[
+            :120
+        ] or safe_display_name(filename)
+        candidate.email = email
+        candidate.phone = (phone or content.contact.phone or "").strip()[:40] or None
+        candidate.file_name = safe_display_name(filename)
+        candidate.file_key = pool_key(vendor_id, candidate.id, filename)
+        candidate.resume_content = content.model_dump(mode="json")
+        self.storage.put(candidate.file_key, data)
+        if old_key and old_key != candidate.file_key:
+            self._drop_files([old_key])
+        if existing is None:
+            self.db.add(candidate)
+        return candidate
+
+    def add_to_pool(self, vendor: User, filename: str, data: bytes) -> PoolCandidate:
+        extracted = extract_text(filename, data, self.settings.max_upload_bytes)
+        content = parse_resume(extracted.text).content
+        candidate = self._upsert_pool(
+            vendor.id, content=content, filename=filename, data=data, source="upload"
+        )
+        self.db.commit()
+        return candidate
+
+    def update_pool_candidate(
+        self,
+        vendor: User,
+        candidate_id: uuid.UUID,
+        *,
+        name: str | None,
+        email: str | None,
+        phone: str | None,
+    ) -> PoolCandidate:
+        candidate = self.pool_candidate(vendor, candidate_id)
+        if name is not None:
+            candidate.name = name.strip() or candidate.name
+        if email is not None:
+            candidate.email = email.strip().lower() or None
+        if phone is not None:
+            candidate.phone = phone.strip() or None
+        self.db.commit()
+        return candidate
+
+    def delete_pool_candidate(self, vendor: User, candidate_id: uuid.UUID) -> None:
+        candidate = self.pool_candidate(vendor, candidate_id)
+        # Pipelines keep their own copy of the resume; only the link to the pool goes.
+        self.db.execute(
+            update(JobApplicant)
+            .where(JobApplicant.pool_candidate_id == candidate.id)
+            .values(pool_candidate_id=None)
+        )
+        key = candidate.file_key
+        self.db.delete(candidate)
+        self.db.commit()
+        self._drop_files([key])
+
+    def pool_file(self, vendor: User, candidate_id: uuid.UUID) -> tuple[str, bytes]:
+        candidate = self.pool_candidate(vendor, candidate_id)
+        return candidate.file_name, self.storage.get(candidate.file_key)
+
+    def matches(
+        self, vendor: User, job_id: uuid.UUID
+    ) -> list[tuple[PoolCandidate, int, dict[str, Any]]]:
+        """The pool scored against the requirement, best first, minus people already in it."""
+        job = self.job(vendor, job_id)
+        taken_ids, taken_emails = set(), set()
+        for pool_id, email in self.db.execute(
+            select(JobApplicant.pool_candidate_id, JobApplicant.email).where(
+                JobApplicant.job_id == job.id
+            )
+        ):
+            taken_ids.add(pool_id)
+            taken_emails.add(email)
+        # ponytail: scores the whole pool on each view (rule-based, fast);
+        # cache the scores if pools grow to thousands.
+        scored = []
+        for candidate in self.pool(vendor):
+            if candidate.id in taken_ids or (candidate.email and candidate.email in taken_emails):
+                continue
+            score, result = _score(
+                ResumeContent.model_validate(candidate.resume_content), job.analysis
+            )
+            scored.append((candidate, score, result))
+        scored.sort(key=lambda row: row[1], reverse=True)
+        return scored[:MATCH_LIMIT]
+
+    def add_to_pipeline(
+        self, vendor: User, job_id: uuid.UUID, candidate_id: uuid.UUID
+    ) -> JobApplicant:
+        job = self.job(vendor, job_id)
+        candidate = self.pool_candidate(vendor, candidate_id)
+        if not candidate.email:
+            raise EmailNeeded()
+        if self.db.scalar(
+            select(JobApplicant.id).where(
+                JobApplicant.job_id == job.id,
+                or_(
+                    JobApplicant.pool_candidate_id == candidate.id,
+                    JobApplicant.email == candidate.email,
+                ),
+            )
+        ):
+            raise AlreadyInPipeline()
+        content = ResumeContent.model_validate(candidate.resume_content)
+        score, result = _score(content, job.analysis)
+        person = JobApplicant(
+            id=uuid.uuid4(),
+            job_id=job.id,
+            pool_candidate_id=candidate.id,
+            source="pool",
+            name=candidate.name,
+            email=candidate.email,
+            phone=candidate.phone,
+            file_name=candidate.file_name,
+            file_key="",
+            resume_content=candidate.resume_content,
+            match=result,
+            score=score,
+        )
+        person.file_key = file_key(job.id, person.id, candidate.file_name)
+        self.storage.put(person.file_key, self.storage.get(candidate.file_key))
+        self.db.add(person)
+        self.db.commit()
+        return person
+
+    # ---- pipeline (vendor) ---------------------------------------------------------------
     def applicants(self, owner: User, job_id: uuid.UUID, status: str | None) -> list[JobApplicant]:
         job = self.job(owner, job_id)
         query = select(JobApplicant).where(JobApplicant.job_id == job.id)
@@ -163,25 +460,114 @@ class RecruitingService:
         )
 
     def applicant(self, owner: User, applicant_id: uuid.UUID) -> tuple[JobApplicant, RecruiterJob]:
-        applicant = self.db.get(JobApplicant, applicant_id)
-        if applicant is None:
+        person = self.db.get(JobApplicant, applicant_id)
+        if person is None:
             raise NotFound()
-        return applicant, self.job(owner, applicant.job_id)  # 404 unless it's their job
+        return person, self.job(owner, person.job_id)  # 404 unless it's their requirement
 
     def update_applicant(
         self, owner: User, applicant_id: uuid.UUID, *, status: str | None, notes: str | None
     ) -> JobApplicant:
-        applicant, _ = self.applicant(owner, applicant_id)
+        person, _ = self.applicant(owner, applicant_id)
         if status is not None:
-            applicant.status = status
+            person.status = status
         if notes is not None:
-            applicant.notes = notes.strip() or None
+            person.notes = notes.strip() or None
         self.db.commit()
-        return applicant
+        return person
+
+    def record_consent(
+        self, owner: User, applicant_id: uuid.UUID, note: str | None
+    ) -> JobApplicant:
+        """The candidate said they're interested and agreed to be put forward to the client."""
+        person, _ = self.applicant(owner, applicant_id)
+        person.consent_at = datetime.now(UTC)
+        person.consent_note = (note or "").strip()[:500] or None
+        if person.status not in ("forwarded",):
+            person.status = "interested"
+        self.db.commit()
+        return person
+
+    def forward(self, owner: User, applicant_id: uuid.UUID) -> JobApplicant:
+        person, job = self.applicant(owner, applicant_id)
+        if person.consent_at is None or job.client_id is None:
+            raise ForwardNotAllowed()
+        person.status = "forwarded"
+        person.forwarded_at = person.forwarded_at or datetime.now(UTC)
+        person.client_status = person.client_status or "pending"
+        self.db.commit()
+        return person
 
     def resume_file(self, owner: User, applicant_id: uuid.UUID) -> tuple[str, bytes]:
-        applicant, _ = self.applicant(owner, applicant_id)
-        return applicant.file_name, self.storage.get(applicant.file_key)
+        person, _ = self.applicant(owner, applicant_id)
+        return person.file_name, self.storage.get(person.file_key)
+
+    # ---- the client company's view -------------------------------------------------------
+    def client_jobs(self, client_user: User) -> list[tuple[RecruiterJob, int, int]]:
+        """The client's requirements, each with how many profiles were forwarded and decided."""
+        rows = list(
+            self.db.scalars(
+                select(RecruiterJob)
+                .where(RecruiterJob.client_id == client_user.client_id)
+                .order_by(RecruiterJob.created_at.desc())
+            )
+        )
+        counts: dict[uuid.UUID, tuple[int, int]] = {}
+        if rows:
+            for job_id, client_status, n in self.db.execute(
+                select(JobApplicant.job_id, JobApplicant.client_status, func.count())
+                .where(
+                    JobApplicant.job_id.in_([j.id for j in rows]),
+                    JobApplicant.forwarded_at.is_not(None),
+                )
+                .group_by(JobApplicant.job_id, JobApplicant.client_status)
+            ):
+                total, decided = counts.get(job_id, (0, 0))
+                counts[job_id] = (
+                    total + int(n),
+                    decided + (int(n) if client_status != "pending" else 0),
+                )
+        return [(j, *counts.get(j.id, (0, 0))) for j in rows]
+
+    def client_job(self, client_user: User, job_id: uuid.UUID) -> RecruiterJob:
+        job = self.db.get(RecruiterJob, job_id)
+        if job is None or job.client_id is None or job.client_id != client_user.client_id:
+            raise NotFound()
+        return job
+
+    def forwarded(self, client_user: User, job_id: uuid.UUID) -> list[JobApplicant]:
+        job = self.client_job(client_user, job_id)
+        return list(
+            self.db.scalars(
+                select(JobApplicant)
+                .where(JobApplicant.job_id == job.id, JobApplicant.forwarded_at.is_not(None))
+                .order_by(JobApplicant.score.desc())
+            )
+        )
+
+    def forwarded_one(
+        self, client_user: User, applicant_id: uuid.UUID
+    ) -> tuple[JobApplicant, RecruiterJob]:
+        person = self.db.get(JobApplicant, applicant_id)
+        if person is None or person.forwarded_at is None:
+            raise NotFound()
+        return person, self.client_job(client_user, person.job_id)
+
+    def decide(
+        self,
+        client_user: User,
+        applicant_id: uuid.UUID,
+        *,
+        decision: str | None,
+        feedback: str | None,
+    ) -> JobApplicant:
+        person, _ = self.forwarded_one(client_user, applicant_id)
+        if decision is not None:
+            person.client_status = decision
+        if feedback is not None:
+            person.client_feedback = feedback.strip() or None
+        self.db.commit()
+        return person
 
     # ---- public apply link ---------------------------------------------------------------
     def public_job(self, token: str) -> RecruiterJob:
@@ -216,9 +602,22 @@ class RecruitingService:
         extracted = extract_text(filename, data, self.settings.max_upload_bytes)
         content = parse_resume(extracted.text).content
         score, result = _score(content, job.analysis)
-        applicant = JobApplicant(
+        # Applying also puts them in the vendor's pool, so other requirements can match them.
+        candidate = self._upsert_pool(
+            job.owner_id,
+            content=content,
+            filename=filename,
+            data=data,
+            source="applied",
+            name=name.strip(),
+            email=email,
+            phone=phone,
+        )
+        person = JobApplicant(
             id=uuid.uuid4(),
             job_id=job.id,
+            pool_candidate_id=candidate.id,
+            source="applied",
             name=name.strip(),
             email=email,
             phone=(phone or "").strip() or None,
@@ -228,13 +627,13 @@ class RecruitingService:
             match=result,
             score=score,
         )
-        applicant.file_key = file_key(job.id, applicant.id, filename)
-        self.storage.put(applicant.file_key, data)
-        self.db.add(applicant)
+        person.file_key = file_key(job.id, person.id, filename)
+        self.storage.put(person.file_key, data)
+        self.db.add(person)
         try:
             self.db.commit()
         except IntegrityError:  # the same email applied twice at once
             self.db.rollback()
-            self.storage.delete(applicant.file_key)
+            self._drop_files([person.file_key])
             raise AlreadyApplied() from None
-        return applicant
+        return person

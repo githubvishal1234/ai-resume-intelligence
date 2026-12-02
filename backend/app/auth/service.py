@@ -65,6 +65,7 @@ class AuthService:
         user_agent: str | None,
         account_type: str = "candidate",
         company_name: str | None = None,
+        client_id: uuid.UUID | None = None,
     ) -> IssuedSession:
         if not self.settings.registration_enabled:
             raise RegistrationDisabled()
@@ -82,6 +83,7 @@ class AuthService:
             display_name=display_name,
             account_type=account_type,
             company_name=company_name,
+            client_id=client_id,
         )
         try:
             self.users.add(user)

@@ -107,9 +107,9 @@ def test_applicants_are_scored_ranked_and_managed(app: FastAPI) -> None:
     assert resume.status_code == 200 and resume.content == SAMPLE_TEXT.encode()
 
     updated = hr.patch(
-        f"{R}/applicants/{person['id']}", json={"status": "shortlisted", "notes": "Call on Monday"}
+        f"{R}/applicants/{person['id']}", json={"status": "contacted", "notes": "Call on Monday"}
     ).json()
-    assert updated["status"] == "shortlisted" and updated["notes"] == "Call on Monday"
+    assert updated["status"] == "contacted" and updated["notes"] == "Call on Monday"
     assert hr.get(f"{R}/jobs/{job['id']}/applicants", params={"status": "new"}).json() == []
     summary = hr.get(R + "/jobs").json()[0]
     assert summary["applicants"] == 1 and summary["new_applicants"] == 0
@@ -138,7 +138,8 @@ def test_recruiters_only_see_their_own_jobs(app: FastAPI) -> None:
     assert other.get(f"{R}/applicants/{person['id']}").status_code == 404
     assert other.get(f"{R}/applicants/{person['id']}/resume").status_code == 404
     assert (
-        other.patch(f"{R}/applicants/{person['id']}", json={"status": "hired"}).status_code == 404
+        other.patch(f"{R}/applicants/{person['id']}", json={"status": "rejected"}).status_code
+        == 404
     )
     assert other.delete(f"{R}/jobs/{job['id']}").status_code == 404
 

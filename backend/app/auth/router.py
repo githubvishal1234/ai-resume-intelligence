@@ -4,12 +4,14 @@ import hashlib
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.deps import CurrentAuth, get_auth_service
 from app.auth.password_reset import PasswordResetService
 from app.auth.schemas import (
     AuthOptionsOut,
+    ClientRegisterRequest,
     LoginRequest,
     PasswordResetConfirm,
     PasswordResetRequest,
@@ -20,8 +22,10 @@ from app.auth.schemas import (
 )
 from app.auth.service import AuthService, IssuedSession
 from app.core.config import Settings, get_settings
+from app.core.errors import NotFound
 from app.core.ratelimit import RateLimiter
 from app.db.session import get_db
+from app.models import Client
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -103,6 +107,32 @@ def register_recruiter(
         user_agent=request.headers.get("user-agent"),
         account_type="recruiter",
         company_name=body.company_name,
+    )
+    _set_cookie(response, issued, settings)
+    return _session_out(issued)
+
+
+@router.post("/register/client", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
+def register_client(
+    body: ClientRegisterRequest,
+    request: Request,
+    response: Response,
+    service: Annotated[AuthService, Depends(get_auth_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SessionOut:
+    """A client company's account, joined through its vendor's invite link: /client only."""
+    _limiter("register", settings).check(_client_ip(request))
+    client = service.db.scalar(select(Client).where(Client.invite_token == body.invite_token))
+    if client is None:
+        raise NotFound()
+    issued = service.register(
+        email=body.email,
+        password=body.password,
+        display_name=body.display_name,
+        user_agent=request.headers.get("user-agent"),
+        account_type="client",
+        company_name=client.name,
+        client_id=client.id,
     )
     _set_cookie(response, issued, settings)
     return _session_out(issued)
