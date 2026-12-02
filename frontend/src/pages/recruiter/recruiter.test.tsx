@@ -75,7 +75,7 @@ describe("Recruiter portal", () => {
   it("records consent before the candidate can be forwarded to the client", async () => {
     const detail = {
       ...person("a1", "Priya Raman", 82), job_id: "j1", job_title: "Senior Backend Engineer", client_name: "Northwind", file_name: "priya.pdf", notes: null, consent_note: null,
-      match: { requirements: [{ requirement_id: "r1", text: "Strong Python and FastAPI.", tier: "required", status: "strong", reason: "Used in roles.", evidence: [{ label: "Acme", excerpt: "Built FastAPI services" }] }], subscores: [] },
+      match: { requirements: [{ requirement_id: "r1", text: "Strong Python and FastAPI.", tier: "required", status: "strong", reason: "Used in your experience or projects: Python.", evidence: [{ label: "Acme", excerpt: "Built FastAPI services" }] }], subscores: [] },
       resume: { summary: "Backend engineer.", skills: [{ name: "Python" }], experience: [] },
     };
     const { calls } = mockApi([
@@ -85,6 +85,7 @@ describe("Recruiter portal", () => {
     ]);
     renderApp("/recruiter/applicants/a1");
     expect(await screen.findByText("“Built FastAPI services”", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("Used in the candidate's experience or projects: Python.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Forward to Northwind/ })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.type(screen.getByLabelText(/How and when/), "Phone call");

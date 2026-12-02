@@ -435,6 +435,9 @@ export function RecruiterApplicantPage() {
   return <ApplicantView key={applicant.data.id} applicant={applicant.data} onChanged={() => void client.invalidateQueries({ queryKey: ["recruiter"] })} />;
 }
 
+/** The matcher speaks to job seekers ("your resume"); recruiters and clients read about a candidate. */
+export const aboutCandidate = (reason: string) => reason.replace(/\bYour\b/g, "The candidate's").replace(/\byour\b/g, "the candidate's");
+
 export function Evidence({ match }: { match: Record<string, unknown> }) {
   const requirements = (match.requirements ?? []) as Req[];
   return (
@@ -450,7 +453,7 @@ export function Evidence({ match }: { match: Record<string, unknown> }) {
               </Pill>
             </span>
           </div>
-          <p className="mt-0.5 text-body-sm text-on-surface-variant">{r.reason}</p>
+          <p className="mt-0.5 text-body-sm text-on-surface-variant">{aboutCandidate(r.reason)}</p>
           {r.evidence.slice(0, 2).map((ev, i) => (
             <p key={i} className="mt-1.5 rounded-control bg-surface-container-low px-3 py-1.5 text-body-sm text-on-surface">
               <span className="text-on-surface-variant">{ev.label}: </span>“{ev.excerpt}”
