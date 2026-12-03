@@ -57,7 +57,15 @@ class AuthService:
 
     # ---- registration -------------------------------------------------------------------
     def register(
-        self, *, email: str, password: str, display_name: str, user_agent: str | None
+        self,
+        *,
+        email: str,
+        password: str,
+        display_name: str,
+        user_agent: str | None,
+        account_type: str = "candidate",
+        company_name: str | None = None,
+        client_id: uuid.UUID | None = None,
     ) -> IssuedSession:
         if not self.settings.registration_enabled:
             raise RegistrationDisabled()
@@ -69,7 +77,14 @@ class AuthService:
             self.db.commit()
             raise EmailAlreadyRegistered()
 
-        user = User(email=email, password_hash=hash_password(password), display_name=display_name)
+        user = User(
+            email=email,
+            password_hash=hash_password(password),
+            display_name=display_name,
+            account_type=account_type,
+            company_name=company_name,
+            client_id=client_id,
+        )
         try:
             self.users.add(user)
         except IntegrityError:  # concurrent registration won the race
@@ -78,7 +93,7 @@ class AuthService:
 
         issued = self._open_session(user, user_agent)
         user.last_login_at = datetime.now(UTC)
-        self._audit("auth.register", "success", user.id, {})
+        self._audit("auth.register", "success", user.id, {"account_type": account_type})
         self.db.commit()
         return issued
 

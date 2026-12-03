@@ -11,6 +11,30 @@
 4. Sign in with your demo account and run the whole flow once. This also warms up the AI provider.
 5. Keep these ready: a resume PDF or DOCX, and one real job description copied from a posting.
 
+## Demo accounts (local database only)
+
+All use the project's test password: the `PASSWORD` value in `frontend/e2e/helpers.ts`.
+Never use these on a real server; there, everyone signs up with their own password.
+
+| Role | Sign in at | Email |
+|---|---|---|
+| Job seeker (also the local admin) | `/login` | `e2e-audit-20261110@example.com` |
+| Staffing vendor recruiter (Acme Analytics) | `/recruiter/login` | `recruiter-demo@example.com` |
+| Client company (Northwind Technologies) | `/client/login` | `client-demo@example.com` |
+
+Candidates apply without an account, through a job's link (`/careers/...`, shown on the job's page).
+
+### Vendor → client flow (seeded)
+
+| # | Who | Screen | What to show |
+|---|---|---|---|
+| 1 | Vendor | **Clients** | Northwind Technologies and its invite link (client staff join at `/client/join/...`). |
+| 2 | Vendor | **Talent pool** | Four uploaded resumes; upload more (up to 20 at once). |
+| 3 | Vendor | **Requirements → Senior Backend Engineer** | **Matched from your talent pool**: ranked, with missing skills. **Add to pipeline**. |
+| 4 | Vendor | A candidate in the pipeline | Mark Contacted, tick the consent box, **Record consent**, then **Forward to Northwind**. |
+| 5 | Client | `/client/login` → the role → Priya Raman | Match proof per requirement, no contact details. Click **Interview** and send feedback. |
+| 6 | Vendor | Back on Priya's page | The client's decision and feedback appear. |
+
 ## The flow
 
 | # | Screen | What to show | What to say |

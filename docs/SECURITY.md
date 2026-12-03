@@ -92,6 +92,18 @@
 - Every admin action, including grants from the command line, is written to `audit_logs`
   (`admin.*`) and shown in the admin's audit log.
 
+## Recruiter portal and public apply links
+- Recruiter accounts (`account_type = 'recruiter'`) sign up at `/recruiter/register` and use only
+  `/recruiter`; the job seeker app sends them there. Recruiter API routes answer 404 to job
+  seekers. Job seekers' own resumes are never shown to recruiters.
+- Each job's apply link carries a random 32-character token, not the job id. `GET /careers/{token}`
+  shows only the posting; `POST /careers/{token}/apply` needs no account, requires the
+  applicant's explicit consent, accepts PDF/DOCX/TXT within the upload limit, and is rate
+  limited per address (10 per 10 minutes, per process). One application per email per job.
+- A recruiter reads and changes only applicants to their own jobs (404 otherwise). Deleting a
+  job, or the recruiter's account, deletes its applicants and their stored resume files.
+- Applicants are scored with the rule-based matcher only: no AI provider sees their resume.
+
 ## AI providers
 - The career assistant (`app/assistant`) sends the signed-in user's own resume, saved jobs, matches and
   applications (owner-scoped queries) with each question, as a user message. Its links are kept only for

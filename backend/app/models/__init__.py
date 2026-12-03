@@ -9,6 +9,7 @@ from app.models.job_search import JobSearchUsage
 from app.models.match import JobMatch
 from app.models.password_reset import PasswordResetToken
 from app.models.proof import ProofTask
+from app.models.recruiting import Client, JobApplicant, PoolCandidate, RecruiterJob
 from app.models.resume import Resume, ResumeFile, ResumeImport, ResumeVersion
 from app.models.session import UserSession
 from app.models.story import Story
@@ -21,16 +22,20 @@ __all__ = [
     "ApplicationEvent",
     "AuditLog",
     "BillingEvent",
+    "Client",
     "CoverLetter",
     "InterviewPrep",
     "Job",
+    "JobApplicant",
     "JobSearchUsage",
     "JobMatch",
     "Notification",
     "PasswordResetToken",
+    "PoolCandidate",
     "PracticeAnswer",
     "PracticeSession",
     "ProofTask",
+    "RecruiterJob",
     "Resume",
     "ResumeFile",
     "ResumeImport",
