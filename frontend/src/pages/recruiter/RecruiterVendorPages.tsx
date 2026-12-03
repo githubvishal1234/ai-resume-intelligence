@@ -5,12 +5,12 @@ import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { DeleteConfirm } from "@/components/ui/DeleteConfirm";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, Select } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
-import { inviteLink, recruiterService, type PoolCandidate, type PoolUpload, type VendorClient } from "@/services/recruiterService";
+import { inviteLink, recruiterService, teamLink, type PoolCandidate, type PoolUpload, type VendorClient } from "@/services/recruiterService";
 
 // ---- clients ----------------------------------------------------------------------------
 export function RecruiterClientsPage() {
@@ -77,7 +77,7 @@ function ClientCard({ client: c }: { client: VendorClient }) {
         <div>
           <p className="font-display text-headline-sm text-on-surface">{c.name}</p>
           <p className="mt-0.5 text-body-sm text-on-surface-variant">
-            <span className="tnum">{c.jobs}</span> requirements · <span className="tnum">{c.members}</span> {c.members === 1 ? "person has" : "people have"} joined · added {formatDate(c.created_at)}
+            <span className="tnum">{c.jobs}</span> {c.jobs === 1 ? "requirement" : "requirements"} · <span className="tnum">{c.members}</span> {c.members === 1 ? "person has" : "people have"} joined · added {formatDate(c.created_at)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -117,7 +117,8 @@ export function RecruiterPoolPage() {
   const query = useQueryClient();
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
-  const pool = useQuery({ queryKey: ["recruiter", "pool", q], queryFn: () => recruiterService.pool(q) });
+  const [years, setYears] = useState(0);
+  const pool = useQuery({ queryKey: ["recruiter", "pool", q, years], queryFn: () => recruiterService.pool(q, years || undefined) });
   const input = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<PoolUpload | null>(null);
   const upload = useMutation({
@@ -172,17 +173,24 @@ export function RecruiterPoolPage() {
       </Card>
       <form
         role="search"
-        className="mb-4 flex max-w-xl items-end gap-2"
+        className="mb-4 flex max-w-3xl flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           setQ(draft);
         }}
       >
-        <div className="flex-1">
-          <Field label="Search by name or email">
-            {({ id }) => <Input id={id} value={draft} maxLength={120} onChange={(e) => setDraft(e.target.value)} />}
+        <div className="min-w-60 flex-1">
+          <Field label="Search skills, titles, places or names">
+            {({ id }) => <Input id={id} placeholder="Every word must match, e.g. python pune" value={draft} maxLength={120} onChange={(e) => setDraft(e.target.value)} />}
           </Field>
         </div>
+        <Field label="Experience">
+          {({ id }) => (
+            <Select id={id} value={years} onChange={(e) => setYears(Number(e.target.value))}>
+              {[0, 1, 2, 3, 5, 8, 10].map((y) => <option key={y} value={y}>{y ? `${y}+ years` : "Any"}</option>)}
+            </Select>
+          )}
+        </Field>
         <Button type="submit" variant="secondary" icon={<Search className="size-4" aria-hidden />}>Search</Button>
       </form>
       {pool.isPending ? (
@@ -190,7 +198,7 @@ export function RecruiterPoolPage() {
       ) : pool.isError ? (
         <ErrorState error={pool.error} onRetry={() => void pool.refetch()} />
       ) : pool.data.length === 0 ? (
-        <EmptyState icon={<Users aria-hidden />} title={q ? "No one found" : "Your talent pool is empty"} description={q ? "Try another name or email." : "Upload the resumes you hold to start matching them to requirements."} />
+        <EmptyState icon={<Users aria-hidden />} title={q || years ? "No one found" : "Your talent pool is empty"} description={q || years ? "Try fewer words or less experience." : "Upload the resumes you hold to start matching them to requirements."} />
       ) : (
         <>
           <p className="mb-2 text-body-sm text-on-surface-variant"><span className="tnum">{pool.data.length}</span> candidates · newest first</p>
@@ -221,7 +229,7 @@ function PoolCard({ candidate: c }: { candidate: PoolCandidate }) {
         <div className="min-w-0">
           <p className="font-display text-headline-sm text-on-surface">{c.name}</p>
           <p className="mt-0.5 text-body-sm text-on-surface-variant">
-            {[c.headline, c.email ?? "No email: add one to reach them", c.phone].filter(Boolean).join(" · ")}
+            {[c.headline, c.location, c.years != null ? `${c.years} yrs` : null, c.email ?? "No email: add one to reach them", c.phone].filter(Boolean).join(" · ")}
           </p>
           <p className="mt-0.5 text-body-sm text-on-surface-variant">
             {c.source === "applied" ? "Applied through a link" : "Uploaded"} · {formatDate(c.created_at)}
@@ -258,5 +266,131 @@ function PoolCard({ candidate: c }: { candidate: PoolCandidate }) {
         />
       ) : null}
     </Card>
+  );
+}
+
+// ---- the agency's team ------------------------------------------------------------------
+export function RecruiterTeamPage() {
+  const query = useQueryClient();
+  const team = useQuery({ queryKey: ["recruiter", "team"], queryFn: recruiterService.team });
+  const [copied, setCopied] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const refresh = () => void query.invalidateQueries({ queryKey: ["recruiter", "team"] });
+  const renew = useMutation({ mutationFn: recruiterService.newTeamInvite, onSuccess: refresh });
+  const remove = useMutation({ mutationFn: (id: string) => recruiterService.removeMember(id), onSuccess: () => { setRemoving(null); refresh(); } });
+  const header = <PageHeader title="Team" description="Colleagues who share your clients, requirements and talent pool. Each signs in with their own account, and the contact history shows who did what." />;
+  if (team.isPending) return <div>{header}<PageLoading label="Loading your team" /></div>;
+  if (team.isError) return <div>{header}<ErrorState error={team.error} onRetry={() => void team.refetch()} /></div>;
+  const link = teamLink(team.data.invite_token);
+  return (
+    <div className="max-w-3xl">
+      {header}
+      <Card className="mb-6">
+        <p className="text-label-md font-medium text-on-surface">Team invite link</p>
+        <p className="mt-1 break-all font-mono text-body-sm text-on-surface">{link}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" icon={copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />} onClick={() => void navigator.clipboard?.writeText(link).then(() => setCopied(true))}>
+            {copied ? "Copied" : "Copy invite link"}
+          </Button>
+          <Button size="sm" variant="ghost" icon={<RefreshCw className="size-4" aria-hidden />} loading={renew.isPending} onClick={() => { setCopied(false); renew.mutate(); }}>New link</Button>
+        </div>
+        <p className="mt-2 text-body-sm text-on-surface-variant">Anyone with this link can join your agency. &ldquo;New link&rdquo; stops the old one; people who already joined stay.</p>
+      </Card>
+      {team.data.members.length === 0 ? (
+        <EmptyState icon={<Users aria-hidden />} title="No colleagues yet" description="Send the invite link to the recruiters who work with you." />
+      ) : (
+        <ul className="space-y-3">
+          {team.data.members.map((m) => (
+            <li key={m.id}>
+              <Card>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-display text-headline-sm text-on-surface">{m.display_name}</p>
+                    <p className="text-body-sm text-on-surface-variant">{m.email} · joined {formatDate(m.created_at)}</p>
+                  </div>
+                  <Button variant="ghost" size="sm" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setRemoving(m.id)}>Remove</Button>
+                </div>
+                {removing === m.id ? (
+                  <div className="mt-3">
+                    <DeleteConfirm
+                      title={`Remove ${m.display_name}?`}
+                      body="They lose access to your clients, requirements and talent pool. Their account stays, and what they logged stays in the history."
+                      confirmLabel="Remove"
+                      pending={remove.isPending}
+                      error={remove.error}
+                      onConfirm={() => remove.mutate(m.id)}
+                      onCancel={() => setRemoving(null)}
+                    />
+                  </div>
+                ) : null}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// ---- reports ----------------------------------------------------------------------------
+const COLUMNS = [
+  ["open_requirements", "Open roles"],
+  ["openings", "Openings"],
+  ["pipeline", "In pipeline"],
+  ["contacted", "Contacted"],
+  ["forwarded", "Forwarded"],
+  ["interview", "Interview"],
+  ["selected", "Selected"],
+  ["rejected", "Rejected"],
+] as const;
+
+export function RecruiterReportsPage() {
+  const report = useQuery({ queryKey: ["recruiter", "reports"], queryFn: recruiterService.report });
+  const header = <PageHeader title="Reports" description="How candidates move from your pipeline to each client's decision." />;
+  if (report.isPending) return <div>{header}<PageLoading label="Counting" /></div>;
+  if (report.isError) return <div>{header}<ErrorState error={report.error} onRetry={() => void report.refetch()} /></div>;
+  const rows = report.data;
+  if (rows.length === 0) return <div>{header}<EmptyState title="Nothing to report yet" description="Add a client and a requirement, and the numbers show up here." /></div>;
+  const total = Object.fromEntries(COLUMNS.map(([k]) => [k, rows.reduce((n, r) => n + r[k], 0)])) as Record<(typeof COLUMNS)[number][0], number>;
+  const rate = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+  return (
+    <div>
+      {header}
+      <div className="mb-6 grid gap-3 sm:grid-cols-4">
+        {[
+          ["Forwarded", total.forwarded, `${rate(total.forwarded, total.pipeline)} of the pipeline`],
+          ["Interviews", total.interview + total.selected, `${rate(total.interview + total.selected, total.forwarded)} of forwarded`],
+          ["Selected", total.selected, `${rate(total.selected, total.forwarded)} of forwarded`],
+          ["Open roles", total.open_requirements, `${total.openings} openings`],
+        ].map(([label, value, sub]) => (
+          <Card key={label as string}>
+            <p className="text-label-md text-on-surface-variant">{label}</p>
+            <p className="mt-1 font-display text-headline-lg text-on-surface tnum">{value}</p>
+            <p className="text-body-sm text-on-surface-variant">{sub}</p>
+          </Card>
+        ))}
+      </div>
+      <Card className="overflow-x-auto p-0">
+        <table className="w-full min-w-[760px] text-left text-body-md">
+          <caption className="sr-only">Pipeline by client</caption>
+          <thead className="border-b border-hairline text-label-md text-on-surface-variant">
+            <tr>
+              <th scope="col" className="px-4 py-3 font-medium">Client</th>
+              {COLUMNS.map(([k, label]) => <th key={k} scope="col" className="px-3 py-3 text-right font-medium">{label}</th>)}
+              <th scope="col" className="px-4 py-3 text-right font-medium">Days to forward</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.client_id ?? "none"} className="border-b border-hairline last:border-0">
+                <th scope="row" className="px-4 py-3 font-medium text-on-surface">{r.client_name ?? "No client set"}</th>
+                {COLUMNS.map(([k]) => <td key={k} className="px-3 py-3 text-right tnum">{r[k]}</td>)}
+                <td className="px-4 py-3 text-right tnum">{r.avg_days_to_forward ?? "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </div>
   );
 }

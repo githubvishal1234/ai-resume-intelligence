@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.account.photo import photo_key
@@ -157,6 +157,11 @@ class AccountService:
                 .join(RecruiterJob, RecruiterJob.id == JobApplicant.job_id)
                 .where(RecruiterJob.owner_id == user_id)
             )
+        )
+        # An agency's team members keep their accounts but lose access to its data (the
+        # self-reference is NO ACTION).
+        self.db.execute(
+            update(User).where(User.team_owner_id == user_id).values(team_owner_id=None)
         )
         cleanup.account(self.db, user_id)
         self.db.execute(delete(User).where(User.id == user_id))

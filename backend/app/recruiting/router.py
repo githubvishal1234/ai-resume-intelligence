@@ -8,12 +8,12 @@ to anyone who is not a client user. Clients never see candidates' contact detail
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.auth.deps import CurrentAuth
@@ -21,14 +21,17 @@ from app.core.config import Settings, get_settings
 from app.core.errors import AppError, NotFound
 from app.core.ratelimit import RateLimiter
 from app.db.session import get_db
+from app.matching.matcher import experience_years
 from app.models import Client, JobApplicant, PoolCandidate, RecruiterJob, User
 from app.recruiting.service import RecruitingService, required_summary
+from app.resumes.content import ResumeContent
 from app.storage.base import get_storage
 
 router = APIRouter(prefix="/recruiter", tags=["recruiter"])
 client_router = APIRouter(prefix="/client", tags=["client"])
 public_router = APIRouter(prefix="/careers", tags=["careers"])
 invite_router = APIRouter(prefix="/client-invites", tags=["client invites"])
+team_invite_router = APIRouter(prefix="/team-invites", tags=["team invites"])
 
 # Open to anyone with the link: limited per address, per process (SECURITY.md).
 _apply_limiter = RateLimiter(max_events=10, window_seconds=600)
@@ -36,6 +39,8 @@ MAX_POOL_FILES = 20
 
 VendorStatus = Literal["new", "contacted", "not_interested", "rejected"]
 Decision = Literal["interview", "selected", "rejected"]
+Priority = Literal["low", "normal", "high", "urgent"]
+ActivityKind = Literal["call", "email", "message", "meeting", "note"]
 
 
 def get_service(
@@ -48,10 +53,23 @@ def get_service(
 Service = Annotated[RecruitingService, Depends(get_service)]
 
 
-def get_recruiter(auth: CurrentAuth) -> User:
+def get_actor(auth: CurrentAuth) -> User:
+    """The signed-in recruiter themselves (for who-did-what and team management)."""
     if auth.user.account_type != "recruiter":
         raise NotFound()
     return auth.user
+
+
+def get_recruiter(
+    actor: Annotated[User, Depends(get_actor)], db: Annotated[Session, Depends(get_db)]
+) -> User:
+    """The agency whose data the request works on: a team member's owner, or themselves."""
+    if actor.team_owner_id is None:
+        return actor
+    owner = db.get(User, actor.team_owner_id)
+    if owner is None or not owner.is_active:
+        raise NotFound()
+    return owner
 
 
 def get_client_user(auth: CurrentAuth) -> User:
@@ -61,6 +79,7 @@ def get_client_user(auth: CurrentAuth) -> User:
 
 
 Recruiter = Annotated[User, Depends(get_recruiter)]
+Actor = Annotated[User, Depends(get_actor)]
 ClientUser = Annotated[User, Depends(get_client_user)]
 
 
@@ -71,6 +90,9 @@ class RecruiterJobIn(BaseModel):
     location: str | None = Field(default=None, max_length=200)
     description: str = Field(min_length=50, max_length=50_000)
     client_id: uuid.UUID | None = None
+    openings: int | None = Field(default=None, ge=1, le=1000)
+    deadline: date | None = None
+    priority: Priority = "normal"
 
 
 class RecruiterJobPatch(BaseModel):
@@ -79,6 +101,10 @@ class RecruiterJobPatch(BaseModel):
     description: str | None = Field(default=None, min_length=50, max_length=50_000)
     status: Literal["open", "closed"] | None = None
     client_id: uuid.UUID | None = None
+    # Sent as null to clear openings or the deadline.
+    openings: int | None = Field(default=None, ge=1, le=1000)
+    deadline: date | None = None
+    priority: Priority | None = None
 
 
 class RecruiterJobSummaryOut(BaseModel):
@@ -90,6 +116,10 @@ class RecruiterJobSummaryOut(BaseModel):
     created_at: datetime
     client_id: uuid.UUID | None
     client_name: str | None
+    added_by_client: bool
+    openings: int | None
+    deadline: date | None
+    priority: str
     applicants: int
     new_applicants: int
 
@@ -128,6 +158,12 @@ class ApplicantSummaryOut(BaseModel):
     forwarded_at: datetime | None
     client_status: str | None
     client_feedback: str | None
+    current_ctc: str | None
+    expected_ctc: str | None
+    notice_period: str | None
+    interview_at: datetime | None
+    interview_round: str | None
+    interview_note: str | None
 
 
 class ApplicantOut(ApplicantSummaryOut):
@@ -144,6 +180,62 @@ class ApplicantOut(ApplicantSummaryOut):
 class ApplicantPatch(BaseModel):
     status: VendorStatus | None = None
     notes: str | None = Field(default=None, max_length=4000)
+    # Sent with the profile; an empty string clears one.
+    current_ctc: str | None = Field(default=None, max_length=60)
+    expected_ctc: str | None = Field(default=None, max_length=60)
+    notice_period: str | None = Field(default=None, max_length=60)
+    # The next interview; null clears a field.
+    interview_at: datetime | None = None
+    interview_round: str | None = Field(default=None, max_length=60)
+    interview_note: str | None = Field(default=None, max_length=300)
+
+
+class ActivityIn(BaseModel):
+    kind: ActivityKind
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class ActivityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    kind: str
+    text: str
+    author: str
+    created_at: datetime
+
+
+class TeamMemberOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    display_name: str
+    email: str
+    created_at: datetime
+
+
+class TeamOut(BaseModel):
+    invite_token: str
+    members: list[TeamMemberOut]
+
+
+class TeamInviteOut(BaseModel):
+    company_name: str | None
+    owner_name: str
+
+
+class ReportRowOut(BaseModel):
+    client_id: uuid.UUID | None
+    client_name: str | None
+    open_requirements: int
+    openings: int
+    pipeline: int
+    contacted: int
+    forwarded: int
+    interview: int
+    selected: int
+    rejected: int
+    avg_days_to_forward: float | None
 
 
 class ConsentIn(BaseModel):
@@ -173,6 +265,8 @@ class PoolCandidateOut(BaseModel):
     created_at: datetime
     headline: str | None
     skills: list[str]
+    location: str | None
+    years: float | None
 
 
 class PoolPatch(BaseModel):
@@ -232,6 +326,8 @@ class ClientJobOut(BaseModel):
     forwarded: int
     decided: int
     vendor_company: str | None
+    openings: int | None
+    deadline: date | None
 
 
 class ClientJobDetailOut(ClientJobOut):
@@ -251,6 +347,12 @@ class ClientCandidateOut(BaseModel):
     forwarded_at: datetime
     client_status: str
     client_feedback: str | None
+    current_ctc: str | None
+    expected_ctc: str | None
+    notice_period: str | None
+    interview_at: datetime | None
+    interview_round: str | None
+    interview_note: str | None
 
 
 class ClientCandidateDetailOut(ClientCandidateOut):
@@ -260,9 +362,21 @@ class ClientCandidateDetailOut(ClientCandidateOut):
     profile: dict[str, Any]
 
 
+class ClientJobIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    location: str | None = Field(default=None, max_length=200)
+    description: str = Field(min_length=50, max_length=50_000)
+    openings: int | None = Field(default=None, ge=1, le=1000)
+    deadline: date | None = None
+
+
 class ClientDecisionIn(BaseModel):
     client_status: Decision | None = None
     client_feedback: str | None = Field(default=None, max_length=4000)
+    # The next interview; null clears a field.
+    interview_at: datetime | None = None
+    interview_round: str | None = Field(default=None, max_length=60)
+    interview_note: str | None = Field(default=None, max_length=300)
 
 
 # ---- helpers ----------------------------------------------------------------------------
@@ -280,6 +394,10 @@ def _job_out(
         created_at=job.created_at,
         client_id=job.client_id,
         client_name=service.client_name(job.client_id),
+        added_by_client=job.added_by_client,
+        openings=job.openings,
+        deadline=job.deadline,
+        priority=job.priority,
         applicants=total,
         new_applicants=new,
         description=job.description,
@@ -316,6 +434,12 @@ def _summary(a: JobApplicant) -> dict[str, Any]:
         "forwarded_at": a.forwarded_at,
         "client_status": a.client_status,
         "client_feedback": a.client_feedback,
+        "current_ctc": a.current_ctc,
+        "expected_ctc": a.expected_ctc,
+        "notice_period": a.notice_period,
+        "interview_at": a.interview_at,
+        "interview_round": a.interview_round,
+        "interview_note": a.interview_note,
     }
 
 
@@ -346,6 +470,8 @@ def _pool_out(c: PoolCandidate) -> PoolCandidateOut:
         created_at=c.created_at,
         headline=title or (r.get("contact") or {}).get("headline") or None,
         skills=[s.get("name", "") for s in r.get("skills", [])][:8],
+        location=(r.get("contact") or {}).get("location") or None,
+        years=experience_years(ResumeContent.model_validate(r), date.today())[0],
     )
 
 
@@ -428,6 +554,10 @@ def list_jobs(recruiter: Recruiter, service: Service) -> list[RecruiterJobSummar
             created_at=j.created_at,
             client_id=j.client_id,
             client_name=names.get(j.client_id) if j.client_id else None,
+            added_by_client=j.added_by_client,
+            openings=j.openings,
+            deadline=j.deadline,
+            priority=j.priority,
             applicants=total,
             new_applicants=new,
         )
@@ -444,6 +574,7 @@ def create_job(body: RecruiterJobIn, recruiter: Recruiter, service: Service) -> 
         location=(body.location or "").strip() or None,
         description=body.description.strip(),
         client_id=body.client_id,
+        details={"openings": body.openings, "deadline": body.deadline, "priority": body.priority},
     )
     return _job_out(service, job)
 
@@ -470,6 +601,7 @@ def update_job(
         description=body.description.strip() if body.description else None,
         status=body.status,
         client_id=body.client_id,
+        details=body.model_dump(include={"openings", "deadline", "priority"}, exclude_unset=True),
     )
     return _job_out(service, job, *_counts(service, recruiter, job_id))
 
@@ -527,24 +659,100 @@ def get_applicant(applicant_id: uuid.UUID, recruiter: Recruiter, service: Servic
 
 @router.patch("/applicants/{applicant_id}", response_model=ApplicantOut)
 def update_applicant(
-    applicant_id: uuid.UUID, body: ApplicantPatch, recruiter: Recruiter, service: Service
+    applicant_id: uuid.UUID,
+    body: ApplicantPatch,
+    recruiter: Recruiter,
+    actor: Actor,
+    service: Service,
 ) -> ApplicantOut:
-    service.update_applicant(recruiter, applicant_id, status=body.status, notes=body.notes)
+    details = body.model_dump(
+        include={"current_ctc", "expected_ctc", "notice_period"}, exclude_none=True
+    )
+    interview = body.model_dump(
+        include={"interview_at", "interview_round", "interview_note"}, exclude_unset=True
+    )
+    service.update_applicant(
+        recruiter,
+        applicant_id,
+        status=body.status,
+        notes=body.notes,
+        details=details,
+        interview=interview,
+        actor=actor.display_name,
+    )
     return _applicant_out(service, *service.applicant(recruiter, applicant_id))
 
 
 @router.post("/applicants/{applicant_id}/consent", response_model=ApplicantOut)
 def record_consent(
-    applicant_id: uuid.UUID, body: ConsentIn, recruiter: Recruiter, service: Service
+    applicant_id: uuid.UUID, body: ConsentIn, recruiter: Recruiter, actor: Actor, service: Service
 ) -> ApplicantOut:
-    service.record_consent(recruiter, applicant_id, body.note)
+    service.record_consent(recruiter, applicant_id, body.note, actor.display_name)
     return _applicant_out(service, *service.applicant(recruiter, applicant_id))
 
 
 @router.post("/applicants/{applicant_id}/forward", response_model=ApplicantOut)
-def forward(applicant_id: uuid.UUID, recruiter: Recruiter, service: Service) -> ApplicantOut:
-    service.forward(recruiter, applicant_id)
+def forward(
+    applicant_id: uuid.UUID, recruiter: Recruiter, actor: Actor, service: Service
+) -> ApplicantOut:
+    service.forward(recruiter, applicant_id, actor.display_name)
     return _applicant_out(service, *service.applicant(recruiter, applicant_id))
+
+
+@router.get("/applicants/{applicant_id}/activities", response_model=list[ActivityOut])
+def list_activities(
+    applicant_id: uuid.UUID, recruiter: Recruiter, service: Service
+) -> list[ActivityOut]:
+    return [ActivityOut.model_validate(a) for a in service.activities(recruiter, applicant_id)]
+
+
+@router.post(
+    "/applicants/{applicant_id}/activities",
+    response_model=ActivityOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_activity(
+    applicant_id: uuid.UUID, body: ActivityIn, recruiter: Recruiter, actor: Actor, service: Service
+) -> ActivityOut:
+    row = service.add_activity(
+        recruiter, applicant_id, kind=body.kind, text=body.text, author=actor.display_name
+    )
+    return ActivityOut.model_validate(row)
+
+
+# ---- vendor: the agency's team and reports ----------------------------------------------
+def _team_owner(actor: Actor) -> User:
+    """Only the agency's owner manages its team."""
+    if actor.team_owner_id is not None:
+        raise NotFound()
+    return actor
+
+
+TeamOwner = Annotated[User, Depends(_team_owner)]
+
+
+@router.get("/team", response_model=TeamOut)
+def get_team(owner: TeamOwner, service: Service) -> TeamOut:
+    return TeamOut(
+        invite_token=service.team_invite(owner),
+        members=[TeamMemberOut.model_validate(m) for m in service.team(owner)],
+    )
+
+
+@router.post("/team/invite", response_model=TeamOut)
+def new_team_invite(owner: TeamOwner, service: Service) -> TeamOut:
+    service.team_invite(owner, new=True)
+    return get_team(owner, service)
+
+
+@router.delete("/team/{member_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_member(member_id: uuid.UUID, owner: TeamOwner, service: Service) -> None:
+    service.remove_member(owner, member_id)
+
+
+@router.get("/reports", response_model=list[ReportRowOut])
+def report(recruiter: Recruiter, service: Service) -> list[ReportRowOut]:
+    return [ReportRowOut(**row) for row in service.report(recruiter)]
 
 
 @router.get("/applicants/{applicant_id}/resume")
@@ -555,9 +763,12 @@ def download_resume(applicant_id: uuid.UUID, recruiter: Recruiter, service: Serv
 # ---- vendor: talent pool ----------------------------------------------------------------
 @router.get("/pool", response_model=list[PoolCandidateOut])
 def list_pool(
-    recruiter: Recruiter, service: Service, q: Annotated[str, Query(max_length=120)] = ""
+    recruiter: Recruiter,
+    service: Service,
+    q: Annotated[str, Query(max_length=120)] = "",
+    min_years: Annotated[float | None, Query(ge=0, le=60)] = None,
 ) -> list[PoolCandidateOut]:
-    return [_pool_out(c) for c in service.pool(recruiter, q)]
+    return [_pool_out(c) for c in service.pool(recruiter, q, min_years)]
 
 
 @router.post("/pool", response_model=PoolUploadOut, status_code=status.HTTP_201_CREATED)
@@ -623,6 +834,8 @@ def client_jobs(user: ClientUser, service: Service) -> list[ClientJobOut]:
             forwarded=total,
             decided=decided,
             vendor_company=_vendor_company(service, j),
+            openings=j.openings,
+            deadline=j.deadline,
         )
         for j, total, decided in service.client_jobs(user)
     ]
@@ -640,7 +853,25 @@ def _client_candidate(a: JobApplicant) -> dict[str, Any]:
         "forwarded_at": a.forwarded_at,
         "client_status": a.client_status or "pending",
         "client_feedback": a.client_feedback,
+        "current_ctc": a.current_ctc,
+        "expected_ctc": a.expected_ctc,
+        "notice_period": a.notice_period,
+        "interview_at": a.interview_at,
+        "interview_round": a.interview_round,
+        "interview_note": a.interview_note,
     }
+
+
+@client_router.post("/jobs", response_model=ClientJobDetailOut, status_code=status.HTTP_201_CREATED)
+def client_add_job(body: ClientJobIn, user: ClientUser, service: Service) -> ClientJobDetailOut:
+    job = service.client_add_job(
+        user,
+        title=body.title.strip(),
+        location=(body.location or "").strip() or None,
+        description=body.description.strip(),
+        details={"openings": body.openings, "deadline": body.deadline},
+    )
+    return client_job(job.id, user, service)
 
 
 @client_router.get("/jobs/{job_id}", response_model=ClientJobDetailOut)
@@ -656,6 +887,8 @@ def client_job(job_id: uuid.UUID, user: ClientUser, service: Service) -> ClientJ
         forwarded=len(people),
         decided=sum(1 for p in people if p.client_status not in (None, "pending")),
         vendor_company=_vendor_company(service, job),
+        openings=job.openings,
+        deadline=job.deadline,
         description=job.description,
         requirements=[
             RecruiterRequirementOut(text=r["text"], tier=r["tier"])
@@ -692,8 +925,37 @@ def client_candidate(
 def decide(
     applicant_id: uuid.UUID, body: ClientDecisionIn, user: ClientUser, service: Service
 ) -> ClientCandidateDetailOut:
-    service.decide(user, applicant_id, decision=body.client_status, feedback=body.client_feedback)
+    service.decide(
+        user,
+        applicant_id,
+        decision=body.client_status,
+        feedback=body.client_feedback,
+        interview=body.model_dump(
+            include={"interview_at", "interview_round", "interview_note"}, exclude_unset=True
+        ),
+    )
     return _client_detail(*service.forwarded_one(user, applicant_id))
+
+
+@client_router.get("/candidates/{applicant_id}/resume")
+def client_resume(applicant_id: uuid.UUID, user: ClientUser, service: Service) -> Response:
+    """The profile as a PDF, without contact details: to share inside the company."""
+    name, pdf = service.client_resume(user, applicant_id)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+# ---- public: an agency's team invite link -----------------------------------------------
+@team_invite_router.get("/{token}", response_model=TeamInviteOut)
+def team_invite(token: str, service: Service) -> TeamInviteOut:
+    owner = service.team_by_invite(token)
+    return TeamInviteOut(company_name=owner.company_name, owner_name=owner.display_name)
 
 
 # ---- public: a client's invite link -----------------------------------------------------

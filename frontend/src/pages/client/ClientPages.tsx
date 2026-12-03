@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Briefcase, CheckCircle2, ClipboardCheck, Eye, LogOut } from "lucide-react";
+import { Briefcase, CheckCircle2, ClipboardCheck, Download, Eye, LogOut, Plus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, Outlet, ScrollRestoration, useNavigate, useParams } from "react-router-dom";
@@ -8,7 +8,7 @@ import { z } from "zod";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
@@ -16,11 +16,20 @@ import { Pill, type PillTone } from "@/components/ui/Pill";
 import { ScoreRing } from "@/components/ui/Score";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
 import { useLogin, useLogout, useRegisterClient, useSession } from "@/hooks/useSession";
+import { cn } from "@/lib/cn";
 import { applyServerErrors } from "@/lib/formErrors";
 import { PASSWORD_MIN } from "@/pages/auth/RegisterPage";
+import { DetailPills, DetailsFields, detailsBody, detailsForm, InterviewCard, interviewLine } from "@/pages/recruiter/AgencyParts";
 import { Evidence, ResumeGlance } from "@/pages/recruiter/RecruiterJobPages";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
-import { clientService, DECISIONS, decisionLabel, type ClientCandidateDetail, type Decision } from "@/services/recruiterService";
+import {
+  clientService,
+  DECISIONS,
+  decisionLabel,
+  SUBMISSION_FIELDS,
+  type ClientCandidate,
+  type ClientCandidateDetail,
+} from "@/services/recruiterService";
 
 const DECISION_TONE: Record<string, PillTone> = { pending: "info", interview: "brand", selected: "matched", rejected: "neutral" };
 
@@ -213,14 +222,15 @@ export function ClientShell() {
 
 export function ClientJobsPage() {
   const jobs = useQuery({ queryKey: ["client", "jobs"], queryFn: clientService.jobs });
-  const header = <PageHeader title="Our roles" description="The roles your recruiter is filling, and the candidates they've forwarded for each." />;
+  const add = <ButtonLink to="/client/jobs/new" variant="primary"><Plus className="size-4" aria-hidden /> Add a role</ButtonLink>;
+  const header = <PageHeader title="Our roles" description="The roles your recruiter is filling, and the candidates they've forwarded for each." actions={add} />;
   if (jobs.isPending) return <div>{header}<PageLoading label="Loading your roles" /></div>;
   if (jobs.isError) return <div>{header}<ErrorState error={jobs.error} onRetry={() => void jobs.refetch()} /></div>;
   return (
     <div>
       {header}
       {jobs.data.length === 0 ? (
-        <EmptyState title="No roles yet" description="When your recruiter adds a role for your company, it shows here." />
+        <EmptyState title="No roles yet" description="Add a role with its job description, or wait for your recruiter to add one." action={add} />
       ) : (
         <ul className="space-y-3">
           {jobs.data.map((j) => (
@@ -232,6 +242,7 @@ export function ClientJobsPage() {
                     <p className="mt-1 text-body-md text-on-surface-variant">{[j.location, j.vendor_company ? `via ${j.vendor_company}` : null].filter(Boolean).join(" · ")}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <DetailPills openings={j.openings} deadline={j.deadline} />
                     <Pill tone="neutral">{j.forwarded} forwarded</Pill>
                     {j.forwarded - j.decided > 0 ? <Pill tone="info">{j.forwarded - j.decided} awaiting you</Pill> : null}
                   </div>
@@ -242,6 +253,61 @@ export function ClientJobsPage() {
         </ul>
       )}
     </div>
+  );
+}
+
+/** The client hands its recruiter a new role: it goes straight to the recruiter, already matched. */
+export function ClientNewJobPage() {
+  const navigate = useNavigate();
+  const query = useQueryClient();
+  const [form, setForm] = useState({ title: "", location: "", description: "" });
+  const [details, setDetails] = useState(detailsForm());
+  const add = useMutation({
+    mutationFn: () => clientService.addJob({ title: form.title.trim(), location: form.location.trim() || null, description: form.description.trim(), ...detailsBody(details) }),
+    onSuccess: (job) => {
+      void query.invalidateQueries({ queryKey: ["client"] });
+      navigate(`/client/jobs/${job.id}`, { replace: true });
+    },
+  });
+  const short = form.description.trim().length < 50;
+  return (
+    <div className="max-w-3xl">
+      <PageHeader title="Add a role" back={{ to: "/client", label: "Our roles" }} description="Paste the job description. Your recruiter gets it at once and starts matching candidates to it." />
+      <Card>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+          <Field label="Job title">
+            {({ id }) => <Input id={id} required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />}
+          </Field>
+          <Field label="Location (optional)">
+            {({ id }) => <Input id={id} maxLength={200} placeholder="e.g. Pune, hybrid" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />}
+          </Field>
+          <DetailsFields value={details} onChange={setDetails} priority={false} />
+          <Field label="Job description" hint="At least 50 characters: requirements, skills and experience.">
+            {({ id, describedBy }) => <Textarea id={id} aria-describedby={describedBy} rows={12} maxLength={50000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
+          </Field>
+          {add.isError ? <p role="alert" className="text-body-sm text-critical-ink"><ApiErrorText error={add.error} /></p> : null}
+          <Button type="submit" loading={add.isPending} disabledReason={!form.title.trim() ? "Enter the job title." : short ? "Paste the full job description." : undefined}>
+            Send to my recruiter
+          </Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+/** Current CTC, expected CTC and notice period, as the recruiter recorded them. */
+function SubmissionDetails({ c, className }: { c: ClientCandidate; className?: string }) {
+  const shown = SUBMISSION_FIELDS.filter(([k]) => c[k]);
+  if (!shown.length) return null;
+  return (
+    <dl className={cn("flex flex-wrap gap-x-5 gap-y-1 text-body-sm", className)}>
+      {shown.map(([k, label]) => (
+        <div key={k} className="flex gap-1.5">
+          <dt className="text-on-surface-variant">{label}</dt>
+          <dd className="font-medium text-on-surface">{c[k]}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -274,9 +340,11 @@ export function ClientJobPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <Link to={`/client/candidates/${p.id}`} className="font-display text-headline-sm text-on-surface hover:text-primary hover:underline">{p.name}</Link>
-                          <Pill tone={DECISION_TONE[p.client_status] ?? "neutral"}>{decisionLabel(p.client_status) === "Awaiting client" ? "Awaiting your decision" : decisionLabel(p.client_status)}</Pill>
+                          <Pill tone={DECISION_TONE[p.client_status] ?? "neutral"}>{p.client_status === "pending" ? "Awaiting your decision" : decisionLabel(p.client_status)}</Pill>
                         </div>
                         <p className="mt-0.5 text-body-sm text-on-surface-variant">Forwarded {formatDate(p.forwarded_at)} · meets {p.required_met} of {p.required_total} required</p>
+                        <SubmissionDetails c={p} className="mt-1.5" />
+                        {interviewLine(p) ? <p className="mt-1 text-body-sm font-medium text-on-surface">Interview: {interviewLine(p)}</p> : null}
                         {p.missing_skills.length ? (
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             <span className="text-body-sm text-on-surface-variant">Missing</span>
@@ -320,13 +388,18 @@ function CandidateView({ candidate: c }: { candidate: ClientCandidateDetail }) {
   const query = useQueryClient();
   const [feedback, setFeedback] = useState(c.client_feedback ?? "");
   const decide = useMutation({
-    mutationFn: (patch: { client_status?: Decision; client_feedback?: string }) => clientService.decide(c.id, patch),
+    mutationFn: (patch: Parameters<typeof clientService.decide>[1]) => clientService.decide(c.id, patch),
     onSuccess: () => void query.invalidateQueries({ queryKey: ["client"] }),
   });
   const profile = c.profile as { contact?: { headline?: string; location?: string } };
   return (
     <div>
-      <PageHeader title={c.name} back={{ to: `/client/jobs/${c.job_id}`, label: c.job_title }} description={[profile.contact?.headline, profile.contact?.location, `forwarded ${formatDate(c.forwarded_at)}`].filter(Boolean).join(" · ")} />
+      <PageHeader
+        title={c.name}
+        back={{ to: `/client/jobs/${c.job_id}`, label: c.job_title }}
+        description={[profile.contact?.headline, profile.contact?.location, `forwarded ${formatDate(c.forwarded_at)}`].filter(Boolean).join(" · ")}
+        actions={<a href={clientService.resumeUrl(c.id)} className={buttonClasses("secondary", "sm")}><Download className="size-4" aria-hidden /> Profile PDF</a>}
+      />
       <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="space-y-4">
           <Card>
@@ -337,6 +410,7 @@ function CandidateView({ candidate: c }: { candidate: ClientCandidateDetail }) {
                 <p className="text-body-sm text-on-surface-variant">Meets {c.required_met} of {c.required_total} required</p>
               </div>
             </div>
+            <SubmissionDetails c={c} className="mt-4 border-t border-hairline pt-3" />
           </Card>
           <Card>
             <p className="font-display text-headline-sm text-on-surface">Your decision</p>
@@ -356,6 +430,13 @@ function CandidateView({ candidate: c }: { candidate: ClientCandidateDetail }) {
             </form>
             <p className="mt-3 text-body-sm text-on-surface-variant">Your recruiter sees your decision and feedback, and arranges next steps with the candidate.</p>
           </Card>
+          <InterviewCard
+            key={`${c.interview_at}-${c.interview_round}-${c.interview_note}`}
+            value={c}
+            pending={decide.isPending}
+            onSave={(v) => decide.mutate(v)}
+            hint="Pick a time; your recruiter is told and lines up the candidate."
+          />
         </aside>
         <div className="min-w-0 space-y-4">
           <Card>

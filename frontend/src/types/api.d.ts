@@ -84,6 +84,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register/recruiter-team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Team Member
+         * @description A recruiter joining a colleague's agency through its team invite link.
+         */
+        post: operations["register_team_member_api_v1_auth_register_recruiter_team_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register/client": {
         parameters: {
             query?: never;
@@ -660,6 +680,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recruiter/applicants/{applicant_id}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Activities */
+        get: operations["list_activities_api_v1_recruiter_applicants__applicant_id__activities_get"];
+        put?: never;
+        /** Add Activity */
+        post: operations["add_activity_api_v1_recruiter_applicants__applicant_id__activities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Team */
+        get: operations["get_team_api_v1_recruiter_team_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/team/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New Team Invite */
+        post: operations["new_team_invite_api_v1_recruiter_team_invite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/team/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Member */
+        delete: operations["remove_member_api_v1_recruiter_team__member_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruiter/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report */
+        get: operations["report_api_v1_recruiter_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recruiter/applicants/{applicant_id}/resume": {
         parameters: {
             query?: never;
@@ -774,7 +880,8 @@ export interface paths {
         /** Client Jobs */
         get: operations["client_jobs_api_v1_client_jobs_get"];
         put?: never;
-        post?: never;
+        /** Client Add Job */
+        post: operations["client_add_job_api_v1_client_jobs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -833,6 +940,26 @@ export interface paths {
         patch: operations["decide_api_v1_client_candidates__applicant_id__patch"];
         trace?: never;
     };
+    "/api/v1/client/candidates/{applicant_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Client Resume
+         * @description The profile as a PDF, without contact details: to share inside the company.
+         */
+        get: operations["client_resume_api_v1_client_candidates__applicant_id__resume_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/client-invites/{token}": {
         parameters: {
             query?: never;
@@ -842,6 +969,23 @@ export interface paths {
         };
         /** Invite */
         get: operations["invite_api_v1_client_invites__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team-invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team Invite */
+        get: operations["team_invite_api_v1_team_invites__token__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2187,6 +2331,35 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ActivityIn */
+        ActivityIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "call" | "email" | "message" | "meeting" | "note";
+            /** Text */
+            text: string;
+        };
+        /** ActivityOut */
+        ActivityOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+            /** Author */
+            author: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** AddNoteIn */
         AddNoteIn: {
             /** Note */
@@ -2330,6 +2503,18 @@ export interface components {
             client_status: string | null;
             /** Client Feedback */
             client_feedback: string | null;
+            /** Current Ctc */
+            current_ctc: string | null;
+            /** Expected Ctc */
+            expected_ctc: string | null;
+            /** Notice Period */
+            notice_period: string | null;
+            /** Interview At */
+            interview_at: string | null;
+            /** Interview Round */
+            interview_round: string | null;
+            /** Interview Note */
+            interview_note: string | null;
             /**
              * Job Id
              * Format: uuid
@@ -2360,6 +2545,18 @@ export interface components {
             status?: ("new" | "contacted" | "not_interested" | "rejected") | null;
             /** Notes */
             notes?: string | null;
+            /** Current Ctc */
+            current_ctc?: string | null;
+            /** Expected Ctc */
+            expected_ctc?: string | null;
+            /** Notice Period */
+            notice_period?: string | null;
+            /** Interview At */
+            interview_at?: string | null;
+            /** Interview Round */
+            interview_round?: string | null;
+            /** Interview Note */
+            interview_note?: string | null;
         };
         /** ApplicantSummaryOut */
         ApplicantSummaryOut: {
@@ -2399,6 +2596,18 @@ export interface components {
             client_status: string | null;
             /** Client Feedback */
             client_feedback: string | null;
+            /** Current Ctc */
+            current_ctc: string | null;
+            /** Expected Ctc */
+            expected_ctc: string | null;
+            /** Notice Period */
+            notice_period: string | null;
+            /** Interview At */
+            interview_at: string | null;
+            /** Interview Round */
+            interview_round: string | null;
+            /** Interview Note */
+            interview_note: string | null;
         };
         /** ApplicationDetailOut */
         ApplicationDetailOut: {
@@ -2879,6 +3088,18 @@ export interface components {
             client_status: string;
             /** Client Feedback */
             client_feedback: string | null;
+            /** Current Ctc */
+            current_ctc: string | null;
+            /** Expected Ctc */
+            expected_ctc: string | null;
+            /** Notice Period */
+            notice_period: string | null;
+            /** Interview At */
+            interview_at: string | null;
+            /** Interview Round */
+            interview_round: string | null;
+            /** Interview Note */
+            interview_note: string | null;
             /**
              * Job Id
              * Format: uuid
@@ -2924,6 +3145,18 @@ export interface components {
             client_status: string;
             /** Client Feedback */
             client_feedback: string | null;
+            /** Current Ctc */
+            current_ctc: string | null;
+            /** Expected Ctc */
+            expected_ctc: string | null;
+            /** Notice Period */
+            notice_period: string | null;
+            /** Interview At */
+            interview_at: string | null;
+            /** Interview Round */
+            interview_round: string | null;
+            /** Interview Note */
+            interview_note: string | null;
         };
         /** ClientDecisionIn */
         ClientDecisionIn: {
@@ -2931,6 +3164,12 @@ export interface components {
             client_status?: ("interview" | "selected" | "rejected") | null;
             /** Client Feedback */
             client_feedback?: string | null;
+            /** Interview At */
+            interview_at?: string | null;
+            /** Interview Round */
+            interview_round?: string | null;
+            /** Interview Note */
+            interview_note?: string | null;
         };
         /** ClientIn */
         ClientIn: {
@@ -2961,10 +3200,27 @@ export interface components {
             decided: number;
             /** Vendor Company */
             vendor_company: string | null;
+            /** Openings */
+            openings: number | null;
+            /** Deadline */
+            deadline: string | null;
             /** Description */
             description: string;
             /** Requirements */
             requirements: components["schemas"]["RecruiterRequirementOut"][];
+        };
+        /** ClientJobIn */
+        ClientJobIn: {
+            /** Title */
+            title: string;
+            /** Location */
+            location?: string | null;
+            /** Description */
+            description: string;
+            /** Openings */
+            openings?: number | null;
+            /** Deadline */
+            deadline?: string | null;
         };
         /** ClientJobOut */
         ClientJobOut: {
@@ -2990,6 +3246,10 @@ export interface components {
             decided: number;
             /** Vendor Company */
             vendor_company: string | null;
+            /** Openings */
+            openings: number | null;
+            /** Deadline */
+            deadline: string | null;
         };
         /** ClientOut */
         ClientOut: {
@@ -4002,6 +4262,10 @@ export interface components {
             headline: string | null;
             /** Skills */
             skills: string[];
+            /** Location */
+            location: string | null;
+            /** Years */
+            years: number | null;
         };
         /** PoolMatchOut */
         PoolMatchOut: {
@@ -4329,6 +4593,16 @@ export interface components {
             description: string;
             /** Client Id */
             client_id?: string | null;
+            /** Openings */
+            openings?: number | null;
+            /** Deadline */
+            deadline?: string | null;
+            /**
+             * Priority
+             * @default normal
+             * @enum {string}
+             */
+            priority: "low" | "normal" | "high" | "urgent";
         };
         /** RecruiterJobOut */
         RecruiterJobOut: {
@@ -4354,6 +4628,14 @@ export interface components {
             client_id: string | null;
             /** Client Name */
             client_name: string | null;
+            /** Added By Client */
+            added_by_client: boolean;
+            /** Openings */
+            openings: number | null;
+            /** Deadline */
+            deadline: string | null;
+            /** Priority */
+            priority: string;
             /** Applicants */
             applicants: number;
             /** New Applicants */
@@ -4391,6 +4673,12 @@ export interface components {
             status?: ("open" | "closed") | null;
             /** Client Id */
             client_id?: string | null;
+            /** Openings */
+            openings?: number | null;
+            /** Deadline */
+            deadline?: string | null;
+            /** Priority */
+            priority?: ("low" | "normal" | "high" | "urgent") | null;
         };
         /** RecruiterJobSummaryOut */
         RecruiterJobSummaryOut: {
@@ -4416,6 +4704,14 @@ export interface components {
             client_id: string | null;
             /** Client Name */
             client_name: string | null;
+            /** Added By Client */
+            added_by_client: boolean;
+            /** Openings */
+            openings: number | null;
+            /** Deadline */
+            deadline: string | null;
+            /** Priority */
+            priority: string;
             /** Applicants */
             applicants: number;
             /** New Applicants */
@@ -4458,6 +4754,31 @@ export interface components {
         RenameIn: {
             /** Title */
             title: string;
+        };
+        /** ReportRowOut */
+        ReportRowOut: {
+            /** Client Id */
+            client_id: string | null;
+            /** Client Name */
+            client_name: string | null;
+            /** Open Requirements */
+            open_requirements: number;
+            /** Openings */
+            openings: number;
+            /** Pipeline */
+            pipeline: number;
+            /** Contacted */
+            contacted: number;
+            /** Forwarded */
+            forwarded: number;
+            /** Interview */
+            interview: number;
+            /** Selected */
+            selected: number;
+            /** Rejected */
+            rejected: number;
+            /** Avg Days To Forward */
+            avg_days_to_forward: number | null;
         };
         /** Requirement */
         Requirement: {
@@ -5053,6 +5374,54 @@ export interface components {
             /** Company */
             company: string | null;
         };
+        /** TeamInviteOut */
+        TeamInviteOut: {
+            /** Company Name */
+            company_name: string | null;
+            /** Owner Name */
+            owner_name: string;
+        };
+        /** TeamMemberOut */
+        TeamMemberOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** TeamOut */
+        TeamOut: {
+            /** Invite Token */
+            invite_token: string;
+            /** Members */
+            members: components["schemas"]["TeamMemberOut"][];
+        };
+        /**
+         * TeamRegisterRequest
+         * @description A recruiter joining a colleague's agency through its team invite link.
+         */
+        TeamRegisterRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /** Display Name */
+            display_name: string;
+            /** Invite Token */
+            invite_token: string;
+        };
         /** TemplateOut */
         TemplateOut: {
             /** Id */
@@ -5177,6 +5546,8 @@ export interface components {
             account_type: string;
             /** Company Name */
             company_name?: string | null;
+            /** Team Owner Id */
+            team_owner_id?: string | null;
         };
         /** UserPageOut */
         UserPageOut: {
@@ -5348,6 +5719,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RecruiterRegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_team_member_api_v1_auth_register_recruiter_team_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamRegisterRequest"];
             };
         };
         responses: {
@@ -6567,6 +6971,161 @@ export interface operations {
             };
         };
     };
+    list_activities_api_v1_recruiter_applicants__applicant_id__activities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_activity_api_v1_recruiter_applicants__applicant_id__activities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivityIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_team_api_v1_recruiter_team_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+        };
+    };
+    new_team_invite_api_v1_recruiter_team_invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOut"];
+                };
+            };
+        };
+    };
+    remove_member_api_v1_recruiter_team__member_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_api_v1_recruiter_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRowOut"][];
+                };
+            };
+        };
+    };
     download_resume_api_v1_recruiter_applicants__applicant_id__resume_get: {
         parameters: {
             query?: never;
@@ -6602,6 +7161,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                min_years?: number | null;
             };
             header?: never;
             path?: never;
@@ -6843,6 +7403,39 @@ export interface operations {
             };
         };
     };
+    client_add_job_api_v1_client_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientJobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientJobDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     client_job_api_v1_client_jobs__job_id__get: {
         parameters: {
             query?: never;
@@ -6971,6 +7564,37 @@ export interface operations {
             };
         };
     };
+    client_resume_api_v1_client_candidates__applicant_id__resume_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     invite_api_v1_client_invites__token__get: {
         parameters: {
             query?: never;
@@ -6989,6 +7613,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InviteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_invite_api_v1_team_invites__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInviteOut"];
                 };
             };
             /** @description Validation Error */

@@ -72,6 +72,24 @@ describe("Recruiter portal", () => {
     expect(screen.queryByText(/Priya Raman/)).not.toBeInTheDocument();
   });
 
+  it("saves the submission details sent with a profile", async () => {
+    const detail = {
+      ...person("a1", "Priya Raman", 82), job_id: "j1", job_title: "Senior Backend Engineer", client_name: "Northwind", file_name: "priya.pdf", notes: null, consent_note: null,
+      current_ctc: null, expected_ctc: null, notice_period: null, match: { requirements: [], subscores: [] }, resume: { summary: "Backend engineer.", skills: [], experience: [] },
+    };
+    const { calls } = mockApi([
+      { path: "/auth/me", body: RECRUITER },
+      { path: "/recruiter/applicants/a1", body: detail },
+      { method: "PATCH", path: "/recruiter/applicants/a1", body: { ...detail, current_ctc: "18 LPA", expected_ctc: "24 LPA", notice_period: "30 days" } },
+    ]);
+    renderApp("/recruiter/applicants/a1");
+    await userEvent.type(await screen.findByLabelText("Current CTC"), "18 LPA");
+    await userEvent.type(screen.getByLabelText("Expected CTC"), "24 LPA");
+    await userEvent.type(screen.getByLabelText("Notice period"), "30 days");
+    await userEvent.click(screen.getByRole("button", { name: "Save details" }));
+    expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ current_ctc: "18 LPA", expected_ctc: "24 LPA", notice_period: "30 days" });
+  });
+
   it("records consent before the candidate can be forwarded to the client", async () => {
     const detail = {
       ...person("a1", "Priya Raman", 82), job_id: "j1", job_title: "Senior Backend Engineer", client_name: "Northwind", file_name: "priya.pdf", notes: null, consent_note: null,
@@ -127,6 +145,7 @@ describe("Client company portal", () => {
     const cand = {
       id: "a1", job_id: "j1", job_title: "Senior Backend Engineer", name: "Priya Raman", score: 82, required_met: 3, required_total: 4,
       missing_skills: [], forwarded_at: "2026-12-02T07:00:00Z", client_status: "pending", client_feedback: null,
+      current_ctc: "18 LPA", expected_ctc: "24 LPA", notice_period: "30 days",
       match: { requirements: [], subscores: [] }, profile: { summary: "Backend engineer.", skills: [], experience: [] },
     };
     const { calls } = mockApi([
@@ -136,8 +155,29 @@ describe("Client company portal", () => {
     ]);
     renderApp("/client/candidates/a1");
     expect(await screen.findByRole("heading", { name: "Priya Raman" })).toBeInTheDocument();
+    expect(screen.getByText("Expected CTC").nextSibling).toHaveTextContent("24 LPA");
+    expect(screen.getByText("30 days")).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole("group", { name: "Your decision" })).getByRole("button", { name: "Interview" }));
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ client_status: "interview" });
+  });
+
+  it("sends a new role to the recruiter", async () => {
+    const JD_TEXT = "We need a data engineer with Python, Spark and SQL, five years of experience.";
+    const { calls } = mockApi([
+      { path: "/auth/me", body: CLIENT },
+      { method: "POST", path: "/client/jobs", status: 201, body: { id: "j9", title: "Data Engineer", location: "Pune", status: "open", created_at: "2026-12-03T05:00:00Z", forwarded: 0, decided: 0, vendor_company: "Acme Analytics", description: JD_TEXT, requirements: [] } },
+      { path: "/client/jobs/j9", body: { id: "j9", title: "Data Engineer", location: "Pune", status: "open", created_at: "2026-12-03T05:00:00Z", forwarded: 0, decided: 0, vendor_company: "Acme Analytics", description: JD_TEXT, requirements: [] } },
+      { path: "/client/jobs/j9/candidates", body: [] },
+    ]);
+    const { router } = renderApp("/client/jobs/new");
+    expect(await screen.findByRole("heading", { name: "Add a role" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Job title"), "Data Engineer");
+    await userEvent.type(screen.getByLabelText(/Location/), "Pune");
+    await userEvent.type(screen.getByLabelText("Job description"), JD_TEXT);
+    await userEvent.click(screen.getByRole("button", { name: "Send to my recruiter" }));
+    expect(await screen.findByRole("heading", { name: "Data Engineer" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/client/jobs/j9");
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ title: "Data Engineer", location: "Pune", description: JD_TEXT, openings: null, deadline: null });
   });
 });
 
@@ -175,3 +215,97 @@ describe("Public apply page", () => {
     expect(await screen.findByText("This job link isn't valid")).toBeInTheDocument();
   });
 });
+
+describe("Agency features", () => {
+  it("lets a colleague join the agency from the team invite", async () => {
+    const MEMBER = { ...RECRUITER, user: { ...RECRUITER.user, team_owner_id: "owner-1" } };
+    const { calls } = mockApi([
+      { path: "/auth/me", status: 401, body: { code: "AUTH_REQUIRED", message: "x", request_id: "r" } },
+      { path: "/team-invites/team-1", body: { company_name: "Acme Analytics", owner_name: "Rhea" } },
+      { method: "POST", path: "/auth/register/recruiter-team", status: 201, body: MEMBER },
+      { path: "/recruiter/jobs", body: [] },
+    ]);
+    const { router } = renderApp("/recruiter/join/team-1");
+    expect(await screen.findByRole("heading", { name: "Join Acme Analytics" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Your name"), "Sam");
+    await userEvent.type(screen.getByLabelText("Work email"), "sam@acme.example");
+    await userEvent.type(screen.getByLabelText("Password"), "correct-horse-battery");
+    await userEvent.type(screen.getByLabelText("Confirm password"), "correct-horse-battery");
+    await userEvent.click(screen.getByRole("button", { name: "Join the team" }));
+    expect(await screen.findByRole("heading", { name: "Requirements" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/recruiter");
+    expect(calls.find((c) => c.path === "/auth/register/recruiter-team")?.body).toMatchObject({ invite_token: "team-1" });
+    // A colleague doesn't manage the team.
+    expect(screen.queryByRole("link", { name: /Team/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the report per client", async () => {
+    mockApi([
+      { path: "/auth/me", body: RECRUITER },
+      { path: "/recruiter/reports", body: [{ client_id: "c1", client_name: "Northwind", open_requirements: 1, openings: 2, pipeline: 4, contacted: 3, forwarded: 2, interview: 1, selected: 1, rejected: 0, avg_days_to_forward: 1.5 }] },
+    ]);
+    renderApp("/recruiter/reports");
+    const row = await screen.findByRole("row", { name: /Northwind/ });
+    expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual(["1", "2", "4", "3", "2", "1", "1", "0", "1.5"]);
+    expect(screen.getByText("50% of the pipeline")).toBeInTheDocument();
+  });
+
+  it("searches the pool by skills and experience", async () => {
+    const { calls } = mockApi([
+      { path: "/auth/me", body: RECRUITER },
+      { path: "/recruiter/pool", body: [] },
+      { path: "/recruiter/pool?q=python+pune&min_years=5", body: [{ id: "p1", name: "Kavya Menon", email: "k@example.com", phone: null, file_name: "k.txt", source: "upload", created_at: "2026-12-02T06:00:00Z", headline: "Engineer", skills: ["Python"], location: "Pune", years: 6.5 }] },
+    ]);
+    renderApp("/recruiter/pool");
+    await userEvent.type(await screen.findByLabelText(/Search skills/), "python pune");
+    await userEvent.selectOptions(screen.getByLabelText("Experience"), "5");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText("Kavya Menon")).toBeInTheDocument();
+    expect(screen.getByText(/Pune · 6.5 yrs/)).toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/recruiter/pool?q=python+pune&min_years=5")).toBe(true);
+  });
+
+  it("logs a call in the contact history", async () => {
+    const detail = {
+      ...person("a1", "Priya Raman", 82), job_id: "j1", job_title: "Senior Backend Engineer", client_name: "Northwind", file_name: "priya.pdf", notes: null, consent_note: null,
+      current_ctc: null, expected_ctc: null, notice_period: null, interview_at: null, interview_round: null, interview_note: null,
+      match: { requirements: [], subscores: [] }, resume: { summary: "Backend engineer.", skills: [], experience: [] },
+    };
+    const { calls } = mockApi([
+      { path: "/auth/me", body: RECRUITER },
+      { path: "/recruiter/applicants/a1", body: detail },
+      { path: "/recruiter/applicants/a1/activities", body: [{ id: "x1", kind: "event", text: "Status: Contacted", author: "Rhea", created_at: "2026-12-02T06:00:00Z" }] },
+      { method: "POST", path: "/recruiter/applicants/a1/activities", status: 201, body: { id: "x2", kind: "call", text: "Interested", author: "Rhea", created_at: "2026-12-03T06:00:00Z" } },
+    ]);
+    renderApp("/recruiter/applicants/a1");
+    expect(await screen.findByText("Status: Contacted")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("What happened"), "Interested");
+    await userEvent.click(screen.getByRole("button", { name: "Log it" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ kind: "call", text: "Interested" });
+  });
+
+  it("lets the client schedule an interview and download the profile", async () => {
+    const CLIENT = { ...SESSION, user: { ...SESSION.user, account_type: "client", company_name: "Northwind" } };
+    const cand = {
+      id: "a1", job_id: "j1", job_title: "Senior Backend Engineer", name: "Priya Raman", score: 82, required_met: 3, required_total: 4,
+      missing_skills: [], forwarded_at: "2026-12-02T07:00:00Z", client_status: "pending", client_feedback: null,
+      current_ctc: null, expected_ctc: null, notice_period: null, interview_at: null, interview_round: null, interview_note: null,
+      match: { requirements: [], subscores: [] }, profile: { summary: "Backend engineer.", skills: [], experience: [] },
+    };
+    const { calls } = mockApi([
+      { path: "/auth/me", body: CLIENT },
+      { path: "/client/candidates/a1", body: cand },
+      { method: "PATCH", path: "/client/candidates/a1", body: cand },
+    ]);
+    renderApp("/client/candidates/a1");
+    expect(await screen.findByRole("link", { name: /Profile PDF/ })).toHaveAttribute("href", expect.stringContaining("/client/candidates/a1/resume"));
+    await userEvent.type(screen.getByLabelText("Date and time"), "2026-12-05T10:00");
+    await userEvent.type(screen.getByLabelText("Round"), "Round 1");
+    await userEvent.click(screen.getByRole("button", { name: "Save interview" }));
+    const body = calls.find((c) => c.method === "PATCH")?.body as Record<string, string | null>;
+    expect(body.interview_round).toBe("Round 1");
+    expect(body.interview_at).toMatch(/^2026-12-05T10:00:00[+-]\d\d:\d\d$/);
+    expect(body.interview_note).toBeNull();
+  });
+});
+

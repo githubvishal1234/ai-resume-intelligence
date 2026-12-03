@@ -5,9 +5,11 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from tests.conftest import STRONG_PASSWORD
 from tests.fixtures import SAMPLE_TEXT
 from tests.test_jobs import JD
+from tests.test_password_reset import _smtp_settings, smtp  # noqa: F401
 from tests.test_recruiting import R, apply, post_job, recruiter
 
 CL = "/api/v1/client"
@@ -173,3 +175,66 @@ def test_deleting_a_vendor_removes_its_clients_staff(app: FastAPI) -> None:
     gone = hr.post("/api/v1/account/delete", json={"password": STRONG_PASSWORD})
     assert gone.status_code in (200, 204), gone.text
     assert maya.get("/api/v1/auth/me").status_code == 401
+
+
+def test_client_adds_requirements_and_everyone_is_alerted(  # type: ignore[no-untyped-def]
+    app: FastAPI,
+    settings,
+    smtp,  # noqa: F811  (the imported fixture)
+) -> None:
+    app.dependency_overrides[get_settings] = lambda: _smtp_settings(settings, smtp)
+    hr = recruiter(app)
+    northwind = hr.post(R + "/clients", json={"name": "Northwind Retail"}).json()
+    maya = client_staff(app, northwind["invite_token"])
+
+    # The client adds a role from its portal: it lands with the vendor, marked as theirs.
+    added = maya.post(
+        CL + "/jobs", json={"title": "Data Engineer", "location": "Pune", "description": JD}
+    )
+    assert added.status_code == 201, added.text
+    job = added.json()
+    assert job["requirements"] and job["forwarded"] == 0
+    listed = hr.get(R + "/jobs").json()
+    assert [(j["title"], j["client_name"], j["added_by_client"]) for j in listed] == [
+        ("Data Engineer", "Northwind Retail", True)
+    ]
+    assert smtp.messages[-1]["To"] == "hr@acme.example"
+    assert "Northwind Retail" in smtp.messages[-1]["Subject"]
+    assert hr.post(CL + "/jobs", json={"title": "x", "description": JD}).status_code == 404
+
+    # Submission details travel with the profile; forwarding alerts the client's team.
+    upload(hr, ("priya.txt", SAMPLE_TEXT))
+    pool_id = hr.get(f"{R}/jobs/{job['id']}/matches").json()[0]["candidate"]["id"]
+    person = hr.post(f"{R}/jobs/{job['id']}/pipeline", json={"pool_candidate_id": pool_id}).json()
+    patched = hr.patch(
+        f"{R}/applicants/{person['id']}",
+        json={"current_ctc": "18 LPA", "expected_ctc": "24 LPA", "notice_period": "30 days"},
+    ).json()
+    assert (patched["current_ctc"], patched["notice_period"]) == ("18 LPA", "30 days")
+    hr.post(f"{R}/applicants/{person['id']}/consent", json={})
+    sent = len(smtp.messages)
+    hr.post(f"{R}/applicants/{person['id']}/forward")
+    assert len(smtp.messages) == sent + 1 and smtp.messages[-1]["To"] == "maya@northwind.example"
+    hr.post(f"{R}/applicants/{person['id']}/forward")  # forwarding again sends nothing new
+    assert len(smtp.messages) == sent + 1
+    seen = maya.get(f"{CL}/candidates/{person['id']}").json()
+    assert (seen["current_ctc"], seen["expected_ctc"], seen["notice_period"]) == (
+        "18 LPA",
+        "24 LPA",
+        "30 days",
+    )
+    cleared = hr.patch(f"{R}/applicants/{person['id']}", json={"current_ctc": ""}).json()
+    assert cleared["current_ctc"] is None and cleared["expected_ctc"] == "24 LPA"
+
+    # The client's decision alerts the vendor.
+    maya.patch(f"{CL}/candidates/{person['id']}", json={"client_status": "interview"})
+    assert smtp.messages[-1]["To"] == "hr@acme.example"
+    assert "Interview" in smtp.messages[-1]["Subject"]
+
+
+def test_alerts_never_block_the_action(app: FastAPI) -> None:
+    # No email set up in tests by default: everything still works.
+    hr = recruiter(app)
+    northwind = hr.post(R + "/clients", json={"name": "Northwind Retail"}).json()
+    maya = client_staff(app, northwind["invite_token"])
+    assert maya.post(CL + "/jobs", json={"title": "QA", "description": JD}).status_code == 201

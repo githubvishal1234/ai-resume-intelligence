@@ -10,12 +10,14 @@ in the main app are never part of this.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -32,6 +34,8 @@ from app.db.base import Base, TimestampMixin
 
 PIPELINE_STATUSES = ("new", "contacted", "interested", "not_interested", "forwarded", "rejected")
 CLIENT_STATUSES = ("pending", "interview", "selected", "rejected")
+PRIORITIES = ("low", "normal", "high", "urgent")
+ACTIVITY_KINDS = ("call", "email", "message", "meeting", "note", "event")
 
 
 class Client(TimestampMixin, Base):
@@ -54,6 +58,8 @@ class RecruiterJob(TimestampMixin, Base):
     __tablename__ = "recruiter_jobs"
     __table_args__ = (
         CheckConstraint("status in ('open','closed')", name="status_valid"),
+        CheckConstraint("priority in ('low','normal','high','urgent')", name="priority_valid"),
+        CheckConstraint("openings is null or openings > 0", name="openings_positive"),
         Index("ix_recruiter_jobs_owner_created", "owner_id", "created_at"),
     )
 
@@ -72,6 +78,13 @@ class RecruiterJob(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(Unicode(16), nullable=False, server_default=text("'open'"))
     # The secret part of the public apply link (/careers/<token>); unguessable, not the id.
     apply_token: Mapped[str] = mapped_column(Unicode(64), unique=True, nullable=False)
+    # The client company added it from its own portal (the vendor did not paste it in).
+    added_by_client: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("0"))
+    openings: Mapped[int | None] = mapped_column(Integer)
+    deadline: Mapped[date | None] = mapped_column(Date)
+    priority: Mapped[str] = mapped_column(
+        Unicode(16), nullable=False, server_default=text("'normal'")
+    )
 
 
 class PoolCandidate(TimestampMixin, Base):
@@ -145,3 +158,34 @@ class JobApplicant(TimestampMixin, Base):
     forwarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     client_status: Mapped[str | None] = mapped_column(Unicode(16))
     client_feedback: Mapped[str | None] = mapped_column(UnicodeText)
+    # What agencies send with a profile; free text such as "18 LPA" or "30 days".
+    current_ctc: Mapped[str | None] = mapped_column(Unicode(60))
+    expected_ctc: Mapped[str | None] = mapped_column(Unicode(60))
+    notice_period: Mapped[str | None] = mapped_column(Unicode(60))
+    # The next interview, set by the vendor or the client.
+    interview_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    interview_round: Mapped[str | None] = mapped_column(Unicode(60))
+    interview_note: Mapped[str | None] = mapped_column(Unicode(300))
+
+
+class ApplicantActivity(TimestampMixin, Base):
+    """The contact history on a candidate: what the team logged, and events the app recorded.
+
+    The author is kept as a name, not a user link: history outlives a removed colleague.
+    """
+
+    __tablename__ = "applicant_activities"
+    __table_args__ = (
+        CheckConstraint(
+            "kind in ('call','email','message','meeting','note','event')", name="kind_valid"
+        ),
+        Index("ix_applicant_activities_applicant_created", "applicant_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    applicant_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("job_applicants.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Unicode(16), nullable=False)
+    text: Mapped[str] = mapped_column(Unicode(1000), nullable=False)
+    author: Mapped[str] = mapped_column(Unicode(120), nullable=False)

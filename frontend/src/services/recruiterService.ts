@@ -17,6 +17,12 @@ export type ClientJob = S["ClientJobOut"];
 export type ClientJobDetail = S["ClientJobDetailOut"];
 export type ClientCandidate = S["ClientCandidateOut"];
 export type ClientCandidateDetail = S["ClientCandidateDetailOut"];
+export type Activity = S["ActivityOut"];
+export type ActivityKind = S["ActivityIn"]["kind"];
+export type Priority = NonNullable<S["RecruiterJobPatch"]["priority"]>;
+export type Team = S["TeamOut"];
+export type ReportRow = S["ReportRowOut"];
+type Interview = Partial<Pick<S["ApplicantPatch"], "interview_at" | "interview_round" | "interview_note">>;
 
 /** Where a person is in a requirement's pipeline (the vendor's side). */
 export type PipelineStatus = "new" | "contacted" | "interested" | "not_interested" | "forwarded" | "rejected";
@@ -43,9 +49,16 @@ export const DECISIONS: [Decision, string][] = [
   ["selected", "Selected"],
   ["rejected", "Rejected"],
 ];
-export const pipelineLabel = (s: string) => PIPELINE.find(([v]) => v === s)?.[1] ?? s;
+/** What agencies send with a profile; free text such as "18 LPA" or "30 days". */
+export type SubmissionField = "current_ctc" | "expected_ctc" | "notice_period";
+export const SUBMISSION_FIELDS: [SubmissionField, string, string][] = [
+  ["current_ctc", "Current CTC", "e.g. 18 LPA"],
+  ["expected_ctc", "Expected CTC", "e.g. 24 LPA"],
+  ["notice_period", "Notice period", "e.g. 30 days"],
+];
+export const pipelineLabel =(s: string) => PIPELINE.find(([v]) => v === s)?.[1] ?? s;
 export const decisionLabel = (s: string | null | undefined) =>
-  !s || s === "pending" ? "Awaiting client" : (DECISIONS.find(([v]) => v === s)?.[1] ?? s);
+  !s || s === "pending" ? "Awaiting decision" : (DECISIONS.find(([v]) => v === s)?.[1] ?? s);
 
 export const recruiterService = {
   jobs: () => api.get<RecruiterJobSummary[]>("/recruiter/jobs"),
@@ -59,16 +72,28 @@ export const recruiterService = {
   applicants: (jobId: string, status?: PipelineStatus) =>
     api.get<ApplicantSummary[]>(`/recruiter/jobs/${jobId}/applicants${status ? `?status=${status}` : ""}`),
   applicant: (id: string) => api.get<Applicant>(`/recruiter/applicants/${id}`),
-  updateApplicant: (id: string, patch: { status?: VendorStatus; notes?: string }) =>
+  updateApplicant: (id: string, patch: { status?: VendorStatus; notes?: string } & Partial<Record<SubmissionField, string>> & Interview) =>
     api.patch<Applicant>(`/recruiter/applicants/${id}`, patch),
   recordConsent: (id: string, note: string) => api.post<Applicant>(`/recruiter/applicants/${id}/consent`, { note }),
   forward: (id: string) => api.post<Applicant>(`/recruiter/applicants/${id}/forward`),
   resumeUrl: (id: string) => apiUrl(`/recruiter/applicants/${id}/resume`),
+  activities: (id: string) => api.get<Activity[]>(`/recruiter/applicants/${id}/activities`),
+  addActivity: (id: string, input: S["ActivityIn"]) => api.post<Activity>(`/recruiter/applicants/${id}/activities`, input),
+  team: () => api.get<Team>("/recruiter/team"),
+  newTeamInvite: () => api.post<Team>("/recruiter/team/invite"),
+  removeMember: (id: string) => api.delete<void>(`/recruiter/team/${id}`),
+  report: () => api.get<ReportRow[]>("/recruiter/reports"),
   clients: () => api.get<VendorClient[]>("/recruiter/clients"),
   createClient: (name: string) => api.post<VendorClient>("/recruiter/clients", { name }),
   resetInvite: (id: string) => api.post<VendorClient>(`/recruiter/clients/${id}/invite`),
   deleteClient: (id: string) => api.delete<void>(`/recruiter/clients/${id}`),
-  pool: (q = "") => api.get<PoolCandidate[]>(`/recruiter/pool${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
+  pool: (q = "", minYears?: number) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    if (minYears) params.set("min_years", String(minYears));
+    const query = params.toString();
+    return api.get<PoolCandidate[]>(`/recruiter/pool${query ? `?${query}` : ""}`);
+  },
   uploadPool: (files: File[]) => {
     const form = new FormData();
     for (const file of files) form.append("files", file);
@@ -84,11 +109,13 @@ export const recruiterService = {
 export const clientService = {
   jobs: () => api.get<ClientJob[]>("/client/jobs"),
   job: (id: string) => api.get<ClientJobDetail>(`/client/jobs/${id}`),
+  addJob: (input: S["ClientJobIn"]) => api.post<ClientJobDetail>("/client/jobs", input),
   candidates: (jobId: string) => api.get<ClientCandidate[]>(`/client/jobs/${jobId}/candidates`),
   candidate: (id: string) => api.get<ClientCandidateDetail>(`/client/candidates/${id}`),
-  decide: (id: string, patch: { client_status?: Decision; client_feedback?: string }) =>
+  decide: (id: string, patch: { client_status?: Decision; client_feedback?: string } & Interview) =>
     api.patch<ClientCandidateDetail>(`/client/candidates/${id}`, patch),
   invite: (token: string) => api.get<{ client_name: string; vendor_company: string | null }>(`/client-invites/${encodeURIComponent(token)}`),
+  resumeUrl: (id: string) => apiUrl(`/client/candidates/${id}/resume`),
 };
 
 /** The public side of a requirement: anyone with the link, no account. */
@@ -108,3 +135,6 @@ export const careersService = {
 /** Full links for sharing, on whatever address the app runs. */
 export const applyLink = (token: string) => `${window.location.origin}/careers/${token}`;
 export const inviteLink = (token: string) => `${window.location.origin}/client/join/${token}`;
+export const teamLink = (token: string) => `${window.location.origin}/recruiter/join/${token}`;
+export const teamInvite = (token: string) =>
+  api.get<S["TeamInviteOut"]>(`/team-invites/${encodeURIComponent(token)}`);

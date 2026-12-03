@@ -1,4 +1,4 @@
-import { Briefcase, Building2, LogOut, Users } from "lucide-react";
+import { BarChart3, Briefcase, Building2, LogOut, UserPlus, Users } from "lucide-react";
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -12,6 +12,8 @@ const NAV = [
   { to: "/recruiter", label: "Requirements", icon: Briefcase },
   { to: "/recruiter/clients", label: "Clients", icon: Building2 },
   { to: "/recruiter/pool", label: "Talent pool", icon: Users },
+  { to: "/recruiter/reports", label: "Reports", icon: BarChart3 },
+  { to: "/recruiter/team", label: "Team", icon: UserPlus },
 ];
 
 /**
@@ -40,13 +42,13 @@ export function RecruiterShell() {
     <div className="min-h-dvh bg-surface">
       <header className="sticky top-0 z-10 border-b border-hairline bg-surface/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-4 sm:px-6">
-          <Link to="/recruiter" className="flex items-center gap-2">
+          <Link to="/recruiter" className="flex shrink-0 items-center gap-2">
             <BrandMark />
-            <span className="hidden rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed sm:inline">for Recruiters</span>
+            <span className="hidden whitespace-nowrap rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed sm:inline">for Recruiters</span>
           </Link>
           <nav aria-label="Recruiter" className="ml-2 flex gap-1">
-            {NAV.map(({ to, label, icon: Icon }) => {
-              const active = to === "/recruiter" ? !/^\/recruiter\/(clients|pool)/.test(pathname) : pathname.startsWith(to);
+            {NAV.filter((n) => n.to !== "/recruiter/team" || !user.team_owner_id).map(({ to, label, icon: Icon }) => {
+              const active = to === "/recruiter" ? !/^\/recruiter\/(clients|pool|reports|team)/.test(pathname) : pathname.startsWith(to);
               return (
                 <Link
                   key={to}
@@ -57,13 +59,13 @@ export function RecruiterShell() {
                     active ? "bg-primary-fixed font-medium text-on-primary-fixed" : "text-on-surface-variant hover:bg-surface-container-low",
                   )}
                 >
-                  <Icon className="size-4" aria-hidden /> <span className="hidden sm:inline">{label}</span>
+                  <Icon className="size-4" aria-hidden /> <span className="hidden whitespace-nowrap lg:inline">{label}</span>
                 </Link>
               );
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden max-w-56 truncate text-label-md text-on-surface-variant md:inline">
+            <span className="hidden max-w-56 truncate text-label-md text-on-surface-variant 2xl:inline">
               {user.display_name}{user.company_name ? ` · ${user.company_name}` : ""}
             </span>
             <ThemeToggle />
