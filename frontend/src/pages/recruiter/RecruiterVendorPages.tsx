@@ -180,8 +180,8 @@ export function RecruiterPoolPage() {
         }}
       >
         <div className="min-w-60 flex-1">
-          <Field label="Search skills, titles, places or names" hint="Every word must match, e.g. “python pune”.">
-            {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} value={draft} maxLength={120} onChange={(e) => setDraft(e.target.value)} />}
+          <Field label="Search skills, titles, places or names">
+            {({ id }) => <Input id={id} placeholder="Every word must match, e.g. python pune" value={draft} maxLength={120} onChange={(e) => setDraft(e.target.value)} />}
           </Field>
         </div>
         <Field label="Experience">

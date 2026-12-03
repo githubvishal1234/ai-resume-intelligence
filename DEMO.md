@@ -21,6 +21,7 @@ Never use these on a real server; there, everyone signs up with their own passwo
 | Job seeker (also the local admin) | `/login` | `e2e-audit-20261110@example.com` |
 | Staffing vendor recruiter (Acme Analytics) | `/recruiter/login` | `recruiter-demo@example.com` |
 | Client company (Northwind Technologies) | `/client/login` | `client-demo@example.com` |
+| Vendor colleague (Sam Patel, same agency) | `/recruiter/login` | `team-demo@example.com` |
 
 Candidates apply without an account, through a job's link (`/careers/...`, shown on the job's page).
 
@@ -34,6 +35,22 @@ Candidates apply without an account, through a job's link (`/careers/...`, shown
 | 4 | Vendor | A candidate in the pipeline | Mark Contacted, tick the consent box, **Record consent**, then **Forward to Northwind**. |
 | 5 | Client | `/client/login` → the role → Priya Raman | Match proof per requirement, no contact details. Click **Interview** and send feedback. |
 | 6 | Vendor | Back on Priya's page | The client's decision and feedback appear. |
+
+### Agency features (seeded)
+
+| Feature | Where | What to show |
+|---|---|---|
+| Client adds a role | Client: **Add a role**; Vendor: **Requirements** | "Data Engineer" was added by Northwind: it shows **Added by client**, already matched. |
+| Openings, deadline, priority | Vendor: Requirements, and the requirement page | **Urgent**, "2 openings", "Due 20 Dec 2026"; edit them under **Openings and deadline**. |
+| CTC and notice period | Vendor: a candidate's **Submission details**; Client: the forwarded profile | Priya: 22 LPA now, 30 LPA expected, 30 days' notice. |
+| Interview | Client: Priya → **Interview**; Vendor: the pipeline and Priya's page | Round 1, technical · Sat 5 Dec, 10:00 · Google Meet. |
+| Contact history | Vendor: Kavya Menon | A call by Rhea and an email by Sam, newest first; status changes are added automatically. |
+| Team | Vendor: **Team** | Sam Patel joined through the team invite; colleagues share everything, only the owner sees **Team**. |
+| Pool search | Vendor: **Talent pool** | "python bengaluru" with **5+ years**; "java" finds only Vikram. |
+| Reports | Vendor: **Reports** | Per client: open roles, pipeline, forwarded, interview, selected. |
+| Profile PDF | Client: Priya → **Profile PDF** | The resume without email, phone or links. |
+
+Email alerts (forwarded profile, client decision, new client role) need `EMAIL_PROVIDER` set; locally it is empty, so they are skipped.
 
 ## The flow
 

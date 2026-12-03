@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { Field, Input, Select } from "@/components/ui/Field";
 import { Pill } from "@/components/ui/Pill";
 import { formatDate } from "@/pages/resumes/common";
 import { recruiterService, type ActivityKind, type Priority } from "@/services/recruiterService";
@@ -150,7 +150,7 @@ export function ContactHistory({ applicantId }: { applicantId: string }) {
           )}
         </Field>
         <Field label="What happened">
-          {({ id }) => <Textarea id={id} rows={1} maxLength={1000} placeholder="e.g. Called, interested, prefers hybrid" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />}
+          {({ id }) => <Input id={id} maxLength={1000} placeholder="e.g. Called, interested, prefers hybrid" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />}
         </Field>
         <Button type="submit" size="sm" loading={add.isPending} disabledReason={form.text.trim() ? undefined : "Write what happened."}>Log it</Button>
       </form>
