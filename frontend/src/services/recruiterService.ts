@@ -45,7 +45,7 @@ export const DECISIONS: [Decision, string][] = [
 ];
 export const pipelineLabel = (s: string) => PIPELINE.find(([v]) => v === s)?.[1] ?? s;
 export const decisionLabel = (s: string | null | undefined) =>
-  !s || s === "pending" ? "Awaiting client" : (DECISIONS.find(([v]) => v === s)?.[1] ?? s);
+  !s || s === "pending" ? "Awaiting decision" : (DECISIONS.find(([v]) => v === s)?.[1] ?? s);
 
 export const recruiterService = {
   jobs: () => api.get<RecruiterJobSummary[]>("/recruiter/jobs"),

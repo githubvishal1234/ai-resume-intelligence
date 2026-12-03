@@ -274,7 +274,7 @@ export function ClientJobPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <Link to={`/client/candidates/${p.id}`} className="font-display text-headline-sm text-on-surface hover:text-primary hover:underline">{p.name}</Link>
-                          <Pill tone={DECISION_TONE[p.client_status] ?? "neutral"}>{decisionLabel(p.client_status) === "Awaiting client" ? "Awaiting your decision" : decisionLabel(p.client_status)}</Pill>
+                          <Pill tone={DECISION_TONE[p.client_status] ?? "neutral"}>{p.client_status === "pending" ? "Awaiting your decision" : decisionLabel(p.client_status)}</Pill>
                         </div>
                         <p className="mt-0.5 text-body-sm text-on-surface-variant">Forwarded {formatDate(p.forwarded_at)} · meets {p.required_met} of {p.required_total} required</p>
                         {p.missing_skills.length ? (

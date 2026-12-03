@@ -77,7 +77,7 @@ function ClientCard({ client: c }: { client: VendorClient }) {
         <div>
           <p className="font-display text-headline-sm text-on-surface">{c.name}</p>
           <p className="mt-0.5 text-body-sm text-on-surface-variant">
-            <span className="tnum">{c.jobs}</span> requirements · <span className="tnum">{c.members}</span> {c.members === 1 ? "person has" : "people have"} joined · added {formatDate(c.created_at)}
+            <span className="tnum">{c.jobs}</span> {c.jobs === 1 ? "requirement" : "requirements"} · <span className="tnum">{c.members}</span> {c.members === 1 ? "person has" : "people have"} joined · added {formatDate(c.created_at)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
