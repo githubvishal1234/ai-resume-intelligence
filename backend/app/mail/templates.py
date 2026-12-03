@@ -20,4 +20,29 @@ def render(template: str, context: Mapping[str, Any]) -> tuple[str, str]:
             "The link works once. If you didn't ask for this, you can ignore this email: "
             "your password has not changed.\n",
         )
+    if template == "profile_forwarded":
+        return (
+            f"New candidate for {context['job_title']}: {context['candidate']}",
+            f"Hello {context['display_name']},\n\n"
+            f"{context['vendor']} forwarded {context['candidate']} for {context['job_title']}. "
+            "The candidate agreed to be put forward.\n\n"
+            f"Review the profile and record your decision:\n{context['link']}\n",
+        )
+    if template == "client_decision":
+        feedback = f"\nTheir feedback: {context['feedback']}\n" if context.get("feedback") else ""
+        return (
+            f"{context['client']}: {context['decision']} for {context['candidate']}",
+            f"Hello {context['display_name']},\n\n"
+            f"{context['client']} marked {context['candidate']} ({context['job_title']}) "
+            f"as: {context['decision']}.\n{feedback}\n"
+            f"Open the candidate:\n{context['link']}\n",
+        )
+    if template == "client_requirement":
+        return (
+            f"New requirement from {context['client']}: {context['job_title']}",
+            f"Hello {context['display_name']},\n\n"
+            f"{context['client']} added a requirement, {context['job_title']}. "
+            "It's already matched against your talent pool.\n\n"
+            f"Open it:\n{context['link']}\n",
+        )
     raise KeyError(f"Unknown email template '{template}'.")

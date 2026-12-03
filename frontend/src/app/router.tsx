@@ -66,6 +66,7 @@ export const routes: RouteObject[] = [
     ...page(() => import("@/pages/client/ClientPages"), "ClientShell"),
     children: [
       { path: "/client", ...page(() => import("@/pages/client/ClientPages"), "ClientJobsPage") },
+      { path: "/client/jobs/new", ...page(() => import("@/pages/client/ClientPages"), "ClientNewJobPage") },
       { path: "/client/jobs/:jobId", ...page(() => import("@/pages/client/ClientPages"), "ClientJobPage") },
       { path: "/client/candidates/:candidateId", ...page(() => import("@/pages/client/ClientPages"), "ClientCandidatePage") },
     ],

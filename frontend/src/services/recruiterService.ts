@@ -43,7 +43,14 @@ export const DECISIONS: [Decision, string][] = [
   ["selected", "Selected"],
   ["rejected", "Rejected"],
 ];
-export const pipelineLabel = (s: string) => PIPELINE.find(([v]) => v === s)?.[1] ?? s;
+/** What agencies send with a profile; free text such as "18 LPA" or "30 days". */
+export type SubmissionField = "current_ctc" | "expected_ctc" | "notice_period";
+export const SUBMISSION_FIELDS: [SubmissionField, string, string][] = [
+  ["current_ctc", "Current CTC", "e.g. 18 LPA"],
+  ["expected_ctc", "Expected CTC", "e.g. 24 LPA"],
+  ["notice_period", "Notice period", "e.g. 30 days"],
+];
+export const pipelineLabel =(s: string) => PIPELINE.find(([v]) => v === s)?.[1] ?? s;
 export const decisionLabel = (s: string | null | undefined) =>
   !s || s === "pending" ? "Awaiting decision" : (DECISIONS.find(([v]) => v === s)?.[1] ?? s);
 
@@ -59,7 +66,7 @@ export const recruiterService = {
   applicants: (jobId: string, status?: PipelineStatus) =>
     api.get<ApplicantSummary[]>(`/recruiter/jobs/${jobId}/applicants${status ? `?status=${status}` : ""}`),
   applicant: (id: string) => api.get<Applicant>(`/recruiter/applicants/${id}`),
-  updateApplicant: (id: string, patch: { status?: VendorStatus; notes?: string }) =>
+  updateApplicant: (id: string, patch: { status?: VendorStatus; notes?: string } & Partial<Record<SubmissionField, string>>) =>
     api.patch<Applicant>(`/recruiter/applicants/${id}`, patch),
   recordConsent: (id: string, note: string) => api.post<Applicant>(`/recruiter/applicants/${id}/consent`, { note }),
   forward: (id: string) => api.post<Applicant>(`/recruiter/applicants/${id}/forward`),
@@ -84,6 +91,7 @@ export const recruiterService = {
 export const clientService = {
   jobs: () => api.get<ClientJob[]>("/client/jobs"),
   job: (id: string) => api.get<ClientJobDetail>(`/client/jobs/${id}`),
+  addJob: (input: S["ClientJobIn"]) => api.post<ClientJobDetail>("/client/jobs", input),
   candidates: (jobId: string) => api.get<ClientCandidate[]>(`/client/jobs/${jobId}/candidates`),
   candidate: (id: string) => api.get<ClientCandidateDetail>(`/client/candidates/${id}`),
   decide: (id: string, patch: { client_status?: Decision; client_feedback?: string }) =>

@@ -20,6 +20,8 @@ import {
   PIPELINE,
   pipelineLabel,
   recruiterService,
+  SUBMISSION_FIELDS,
+  type SubmissionField,
   VENDOR_STATUSES,
   type Applicant,
   type PipelineStatus,
@@ -78,6 +80,7 @@ export function RecruiterJobsPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {j.added_by_client ? <Pill tone="info">Added by client</Pill> : null}
                     <Pill tone={j.status === "open" ? "matched" : "neutral"}>{j.status === "open" ? "Open" : "Closed"}</Pill>
                     <Pill tone="neutral"><Users className="mr-1 inline size-3.5" aria-hidden />{j.applicants} in pipeline</Pill>
                     {j.new_applicants ? <Pill tone="info">{j.new_applicants} new</Pill> : null}
@@ -491,7 +494,9 @@ export function ResumeGlance({ resume }: { resume: Record<string, unknown> }) {
 function ApplicantView({ applicant: a, onChanged }: { applicant: Applicant; onChanged: () => void }) {
   const [notes, setNotes] = useState(a.notes ?? "");
   const [consent, setConsent] = useState({ checked: false, note: "" });
-  const update = useMutation({ mutationFn: (p: { status?: (typeof VENDOR_STATUSES)[number][0]; notes?: string }) => recruiterService.updateApplicant(a.id, p), onSuccess: onChanged });
+  const [details, setDetails] = useState(() => Object.fromEntries(SUBMISSION_FIELDS.map(([k]) => [k, a[k] ?? ""])) as Record<SubmissionField, string>);
+  const update = useMutation({ mutationFn: (p: Parameters<typeof recruiterService.updateApplicant>[1]) => recruiterService.updateApplicant(a.id, p), onSuccess: onChanged });
+  const saveDetails = useMutation({ mutationFn: () => recruiterService.updateApplicant(a.id, details), onSuccess: onChanged });
   const record = useMutation({ mutationFn: () => recruiterService.recordConsent(a.id, consent.note), onSuccess: onChanged });
   const forward = useMutation({ mutationFn: () => recruiterService.forward(a.id), onSuccess: onChanged });
   const subscores = ((a.match.subscores ?? []) as Sub[]).filter((s) => s.score != null);
@@ -582,6 +587,22 @@ function ApplicantView({ applicant: a, onChanged }: { applicant: Applicant; onCh
               )}
               {[update, record, forward].map((m, i) => (m.isError ? <p key={i} role="alert" className="mt-2 text-body-sm text-critical-ink"><ApiErrorText error={m.error} /></p> : null))}
             </div>
+          </Card>
+
+          <Card>
+            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveDetails.mutate(); }}>
+              <div>
+                <p className="font-display text-headline-sm text-on-surface">Submission details</p>
+                <p className="text-body-sm text-on-surface-variant">Sent to {client ?? "the client"} with the profile.</p>
+              </div>
+              {SUBMISSION_FIELDS.map(([k, label, hint]) => (
+                <Field key={k} label={label}>
+                  {({ id }) => <Input id={id} maxLength={60} placeholder={hint} value={details[k]} onChange={(e) => setDetails({ ...details, [k]: e.target.value })} />}
+                </Field>
+              ))}
+              <Button type="submit" size="sm" variant="secondary" loading={saveDetails.isPending}>Save details</Button>
+              {saveDetails.isError ? <p role="alert" className="text-body-sm text-critical-ink"><ApiErrorText error={saveDetails.error} /></p> : null}
+            </form>
           </Card>
 
           <Card>

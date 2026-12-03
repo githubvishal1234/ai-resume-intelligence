@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -72,6 +73,8 @@ class RecruiterJob(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(Unicode(16), nullable=False, server_default=text("'open'"))
     # The secret part of the public apply link (/careers/<token>); unguessable, not the id.
     apply_token: Mapped[str] = mapped_column(Unicode(64), unique=True, nullable=False)
+    # The client company added it from its own portal (the vendor did not paste it in).
+    added_by_client: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("0"))
 
 
 class PoolCandidate(TimestampMixin, Base):
@@ -145,3 +148,7 @@ class JobApplicant(TimestampMixin, Base):
     forwarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     client_status: Mapped[str | None] = mapped_column(Unicode(16))
     client_feedback: Mapped[str | None] = mapped_column(UnicodeText)
+    # What agencies send with a profile; free text such as "18 LPA" or "30 days".
+    current_ctc: Mapped[str | None] = mapped_column(Unicode(60))
+    expected_ctc: Mapped[str | None] = mapped_column(Unicode(60))
+    notice_period: Mapped[str | None] = mapped_column(Unicode(60))

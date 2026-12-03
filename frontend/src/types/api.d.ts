@@ -774,7 +774,8 @@ export interface paths {
         /** Client Jobs */
         get: operations["client_jobs_api_v1_client_jobs_get"];
         put?: never;
-        post?: never;
+        /** Client Add Job */
+        post: operations["client_add_job_api_v1_client_jobs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2330,6 +2331,12 @@ export interface components {
             client_status: string | null;
             /** Client Feedback */
             client_feedback: string | null;
+            /** Current Ctc */
+            current_ctc: string | null;
+            /** Expected Ctc */
+            expected_ctc: string | null;
+            /** Notice Period */
+            notice_period: string | null;
             /**
              * Job Id
              * Format: uuid
@@ -2360,6 +2367,12 @@ export interface components {
             status?: ("new" | "contacted" | "not_interested" | "rejected") | null;
             /** Notes */
             notes?: string | null;
+            /** Current Ctc */
+            current_ctc?: string | null;
+            /** Expected Ctc */
+            expected_ctc?: string | null;
+            /** Notice Period */
+            notice_period?: string | null;
         };
         /** ApplicantSummaryOut */
         ApplicantSummaryOut: {
@@ -2399,6 +2412,12 @@ export interface components {
             client_status: string | null;
             /** Client Feedback */
             client_feedback: string | null;
+            /** Current Ctc */
+            current_ctc: string | null;
+            /** Expected Ctc */
+            expected_ctc: string | null;
+            /** Notice Period */
+            notice_period: string | null;
         };
         /** ApplicationDetailOut */
         ApplicationDetailOut: {
@@ -2879,6 +2898,12 @@ export interface components {
             client_status: string;
             /** Client Feedback */
             client_feedback: string | null;
+            /** Current Ctc */
+            current_ctc: string | null;
+            /** Expected Ctc */
+            expected_ctc: string | null;
+            /** Notice Period */
+            notice_period: string | null;
             /**
              * Job Id
              * Format: uuid
@@ -2924,6 +2949,12 @@ export interface components {
             client_status: string;
             /** Client Feedback */
             client_feedback: string | null;
+            /** Current Ctc */
+            current_ctc: string | null;
+            /** Expected Ctc */
+            expected_ctc: string | null;
+            /** Notice Period */
+            notice_period: string | null;
         };
         /** ClientDecisionIn */
         ClientDecisionIn: {
@@ -2965,6 +2996,15 @@ export interface components {
             description: string;
             /** Requirements */
             requirements: components["schemas"]["RecruiterRequirementOut"][];
+        };
+        /** ClientJobIn */
+        ClientJobIn: {
+            /** Title */
+            title: string;
+            /** Location */
+            location?: string | null;
+            /** Description */
+            description: string;
         };
         /** ClientJobOut */
         ClientJobOut: {
@@ -4354,6 +4394,8 @@ export interface components {
             client_id: string | null;
             /** Client Name */
             client_name: string | null;
+            /** Added By Client */
+            added_by_client: boolean;
             /** Applicants */
             applicants: number;
             /** New Applicants */
@@ -4416,6 +4458,8 @@ export interface components {
             client_id: string | null;
             /** Client Name */
             client_name: string | null;
+            /** Added By Client */
+            added_by_client: boolean;
             /** Applicants */
             applicants: number;
             /** New Applicants */
@@ -6839,6 +6883,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientJobOut"][];
+                };
+            };
+        };
+    };
+    client_add_job_api_v1_client_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientJobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientJobDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

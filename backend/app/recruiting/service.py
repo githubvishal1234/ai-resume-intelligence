@@ -12,13 +12,14 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, func, or_, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.errors import AppError, NotFound
 from app.jobs.analyzer import JobAnalysis, analyze_job
+from app.mail.base import EmailNotConfigured, EmailSendFailed, get_email_sender
 from app.matching.matcher import match
 from app.models import Client, JobApplicant, PoolCandidate, RecruiterJob, User
 from app.resumes.content import ResumeContent
@@ -33,6 +34,7 @@ logger = logging.getLogger(__name__)
 VENDOR_STATUSES = ("new", "contacted", "not_interested", "rejected")
 CLIENT_DECISIONS = ("interview", "selected", "rejected")
 MATCH_LIMIT = 25
+DECISION_WORDS = {"interview": "Interview", "selected": "Selected", "rejected": "Rejected"}
 
 
 class JobClosed(AppError):
@@ -102,6 +104,29 @@ class RecruitingService:
         self.db = db
         self.settings = settings
         self.storage = storage
+
+    def _notify(self, users: list[User], template: str, path: str, **context: Any) -> None:
+        """Emails each user, best effort: no email set up, or a failed send, changes nothing."""
+        base = (self.settings.app_base_url or "").rstrip("/")
+        for user in users:
+            try:
+                get_email_sender(self.settings).send(
+                    user.email,
+                    template,
+                    {**context, "display_name": user.display_name, "link": f"{base}{path}"},
+                )
+            except (EmailNotConfigured, EmailSendFailed):
+                return
+            except Exception:  # an alert must never undo the action that triggered it
+                logger.exception("recruiting.notify_failed", extra={"template": template})
+                return
+
+    def _client_staff(self, client_id: uuid.UUID) -> list[User]:
+        return list(
+            self.db.scalars(
+                select(User).where(User.client_id == client_id, User.is_active == true())
+            )
+        )
 
     def _drop_files(self, keys: list[str]) -> None:
         for key in keys:
@@ -221,6 +246,7 @@ class RecruitingService:
         location: str | None,
         description: str,
         client_id: uuid.UUID | None = None,
+        added_by_client: bool = False,
     ) -> RecruiterJob:
         client = self.client(owner, client_id) if client_id else None
         # The posting shows the client's name when there is one: it's their job.
@@ -236,6 +262,7 @@ class RecruitingService:
             description=description,
             analysis=analyze_job(description, title, company_name).model_dump(mode="json"),
             apply_token=secrets.token_urlsafe(24),
+            added_by_client=added_by_client,
         )
         self.db.add(job)
         self.db.commit()
@@ -466,13 +493,23 @@ class RecruitingService:
         return person, self.job(owner, person.job_id)  # 404 unless it's their requirement
 
     def update_applicant(
-        self, owner: User, applicant_id: uuid.UUID, *, status: str | None, notes: str | None
+        self,
+        owner: User,
+        applicant_id: uuid.UUID,
+        *,
+        status: str | None = None,
+        notes: str | None = None,
+        details: dict[str, str] | None = None,
     ) -> JobApplicant:
+        """details: current_ctc, expected_ctc, notice_period; an empty value clears one."""
         person, _ = self.applicant(owner, applicant_id)
         if status is not None:
             person.status = status
         if notes is not None:
             person.notes = notes.strip() or None
+        for field in ("current_ctc", "expected_ctc", "notice_period"):
+            if details and field in details:
+                setattr(person, field, details[field].strip()[:60] or None)
         self.db.commit()
         return person
 
@@ -492,10 +529,20 @@ class RecruitingService:
         person, job = self.applicant(owner, applicant_id)
         if person.consent_at is None or job.client_id is None:
             raise ForwardNotAllowed()
+        first_time = person.forwarded_at is None
         person.status = "forwarded"
         person.forwarded_at = person.forwarded_at or datetime.now(UTC)
         person.client_status = person.client_status or "pending"
         self.db.commit()
+        if first_time:
+            self._notify(
+                self._client_staff(job.client_id),
+                "profile_forwarded",
+                f"/client/candidates/{person.id}",
+                vendor=owner.company_name or owner.display_name,
+                candidate=person.name,
+                job_title=job.title,
+            )
         return person
 
     def resume_file(self, owner: User, applicant_id: uuid.UUID) -> tuple[str, bytes]:
@@ -561,13 +608,52 @@ class RecruitingService:
         decision: str | None,
         feedback: str | None,
     ) -> JobApplicant:
-        person, _ = self.forwarded_one(client_user, applicant_id)
+        person, job = self.forwarded_one(client_user, applicant_id)
+        before = (person.client_status, person.client_feedback)
         if decision is not None:
             person.client_status = decision
         if feedback is not None:
             person.client_feedback = feedback.strip() or None
         self.db.commit()
+        vendor = self.db.get(User, job.owner_id)
+        if vendor and (person.client_status, person.client_feedback) != before:
+            self._notify(
+                [vendor],
+                "client_decision",
+                f"/recruiter/applicants/{person.id}",
+                client=self.client_name(job.client_id) or "Your client",
+                candidate=person.name,
+                job_title=job.title,
+                decision=DECISION_WORDS.get(person.client_status or "", "Awaiting decision"),
+                feedback=person.client_feedback,
+            )
         return person
+
+    def client_add_job(
+        self, client_user: User, *, title: str, location: str | None, description: str
+    ) -> RecruiterJob:
+        """The client adds a requirement from its portal; it belongs to their vendor."""
+        client = self.db.get(Client, client_user.client_id)
+        vendor = self.db.get(User, client.vendor_id) if client else None
+        if client is None or vendor is None:
+            raise NotFound()
+        job = self.create_job(
+            vendor,
+            title=title,
+            company=None,
+            location=location,
+            description=description,
+            client_id=client.id,
+            added_by_client=True,
+        )
+        self._notify(
+            [vendor],
+            "client_requirement",
+            f"/recruiter/jobs/{job.id}",
+            client=client.name,
+            job_title=job.title,
+        )
+        return job
 
     # ---- public apply link ---------------------------------------------------------------
     def public_job(self, token: str) -> RecruiterJob:

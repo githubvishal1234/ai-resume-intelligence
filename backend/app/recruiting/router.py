@@ -90,6 +90,7 @@ class RecruiterJobSummaryOut(BaseModel):
     created_at: datetime
     client_id: uuid.UUID | None
     client_name: str | None
+    added_by_client: bool
     applicants: int
     new_applicants: int
 
@@ -128,6 +129,9 @@ class ApplicantSummaryOut(BaseModel):
     forwarded_at: datetime | None
     client_status: str | None
     client_feedback: str | None
+    current_ctc: str | None
+    expected_ctc: str | None
+    notice_period: str | None
 
 
 class ApplicantOut(ApplicantSummaryOut):
@@ -144,6 +148,10 @@ class ApplicantOut(ApplicantSummaryOut):
 class ApplicantPatch(BaseModel):
     status: VendorStatus | None = None
     notes: str | None = Field(default=None, max_length=4000)
+    # Sent with the profile; an empty string clears one.
+    current_ctc: str | None = Field(default=None, max_length=60)
+    expected_ctc: str | None = Field(default=None, max_length=60)
+    notice_period: str | None = Field(default=None, max_length=60)
 
 
 class ConsentIn(BaseModel):
@@ -251,6 +259,9 @@ class ClientCandidateOut(BaseModel):
     forwarded_at: datetime
     client_status: str
     client_feedback: str | None
+    current_ctc: str | None
+    expected_ctc: str | None
+    notice_period: str | None
 
 
 class ClientCandidateDetailOut(ClientCandidateOut):
@@ -258,6 +269,12 @@ class ClientCandidateDetailOut(ClientCandidateOut):
     job_title: str
     match: dict[str, Any]
     profile: dict[str, Any]
+
+
+class ClientJobIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    location: str | None = Field(default=None, max_length=200)
+    description: str = Field(min_length=50, max_length=50_000)
 
 
 class ClientDecisionIn(BaseModel):
@@ -280,6 +297,7 @@ def _job_out(
         created_at=job.created_at,
         client_id=job.client_id,
         client_name=service.client_name(job.client_id),
+        added_by_client=job.added_by_client,
         applicants=total,
         new_applicants=new,
         description=job.description,
@@ -316,6 +334,9 @@ def _summary(a: JobApplicant) -> dict[str, Any]:
         "forwarded_at": a.forwarded_at,
         "client_status": a.client_status,
         "client_feedback": a.client_feedback,
+        "current_ctc": a.current_ctc,
+        "expected_ctc": a.expected_ctc,
+        "notice_period": a.notice_period,
     }
 
 
@@ -428,6 +449,7 @@ def list_jobs(recruiter: Recruiter, service: Service) -> list[RecruiterJobSummar
             created_at=j.created_at,
             client_id=j.client_id,
             client_name=names.get(j.client_id) if j.client_id else None,
+            added_by_client=j.added_by_client,
             applicants=total,
             new_applicants=new,
         )
@@ -529,7 +551,12 @@ def get_applicant(applicant_id: uuid.UUID, recruiter: Recruiter, service: Servic
 def update_applicant(
     applicant_id: uuid.UUID, body: ApplicantPatch, recruiter: Recruiter, service: Service
 ) -> ApplicantOut:
-    service.update_applicant(recruiter, applicant_id, status=body.status, notes=body.notes)
+    details = body.model_dump(
+        include={"current_ctc", "expected_ctc", "notice_period"}, exclude_none=True
+    )
+    service.update_applicant(
+        recruiter, applicant_id, status=body.status, notes=body.notes, details=details
+    )
     return _applicant_out(service, *service.applicant(recruiter, applicant_id))
 
 
@@ -640,7 +667,21 @@ def _client_candidate(a: JobApplicant) -> dict[str, Any]:
         "forwarded_at": a.forwarded_at,
         "client_status": a.client_status or "pending",
         "client_feedback": a.client_feedback,
+        "current_ctc": a.current_ctc,
+        "expected_ctc": a.expected_ctc,
+        "notice_period": a.notice_period,
     }
+
+
+@client_router.post("/jobs", response_model=ClientJobDetailOut, status_code=status.HTTP_201_CREATED)
+def client_add_job(body: ClientJobIn, user: ClientUser, service: Service) -> ClientJobDetailOut:
+    job = service.client_add_job(
+        user,
+        title=body.title.strip(),
+        location=(body.location or "").strip() or None,
+        description=body.description.strip(),
+    )
+    return client_job(job.id, user, service)
 
 
 @client_router.get("/jobs/{job_id}", response_model=ClientJobDetailOut)
