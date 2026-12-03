@@ -38,6 +38,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/recruiter/login", ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterLoginPage") },
       { path: "/recruiter/register", ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterRegisterPage") },
+      { path: "/recruiter/join/:token", ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterJoinTeamPage") },
     ],
   },
   {
@@ -50,6 +51,8 @@ export const routes: RouteObject[] = [
       { path: "/recruiter/applicants/:applicantId", ...page(() => import("@/pages/recruiter/RecruiterJobPages"), "RecruiterApplicantPage") },
       { path: "/recruiter/clients", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterClientsPage") },
       { path: "/recruiter/pool", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterPoolPage") },
+      { path: "/recruiter/reports", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterReportsPage") },
+      { path: "/recruiter/team", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterTeamPage") },
     ],
   },
   // The client company (employer) portal: its own sign-in, joined through the vendor's invite.

@@ -30,6 +30,8 @@ def render(template: str, context: Mapping[str, Any]) -> tuple[str, str]:
         )
     if template == "client_decision":
         feedback = f"\nTheir feedback: {context['feedback']}\n" if context.get("feedback") else ""
+        if context.get("interview"):
+            feedback += f"\nInterview: {context['interview']}\n"
         return (
             f"{context['client']}: {context['decision']} for {context['candidate']}",
             f"Hello {context['display_name']},\n\n"

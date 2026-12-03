@@ -27,6 +27,9 @@ PUBLIC = {
     ("POST", "/api/v1/auth/register/recruiter"),
     ("POST", "/api/v1/auth/register/client"),
     ("GET", "/api/v1/client-invites/{token}"),
+    # A recruiter joins a colleague's agency with its team invite token.
+    ("POST", "/api/v1/auth/register/recruiter-team"),
+    ("GET", "/api/v1/team-invites/{token}"),
     # A job's public apply page: anyone with the link can read it and apply.
     ("GET", "/api/v1/careers/{token}"),
     ("POST", "/api/v1/careers/{token}/apply"),

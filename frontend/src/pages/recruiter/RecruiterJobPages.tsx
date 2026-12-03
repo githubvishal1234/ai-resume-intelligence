@@ -13,6 +13,7 @@ import { ScoreBar, ScoreRing } from "@/components/ui/Score";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
 import { cn } from "@/lib/cn";
+import { ContactHistory, DetailPills, DetailsFields, detailsBody, detailsForm, InterviewCard, interviewLine } from "@/pages/recruiter/AgencyParts";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
 import {
   applyLink,
@@ -81,6 +82,7 @@ export function RecruiterJobsPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {j.added_by_client ? <Pill tone="info">Added by client</Pill> : null}
+                    <DetailPills openings={j.openings} deadline={j.deadline} priority={j.priority} />
                     <Pill tone={j.status === "open" ? "matched" : "neutral"}>{j.status === "open" ? "Open" : "Closed"}</Pill>
                     <Pill tone="neutral"><Users className="mr-1 inline size-3.5" aria-hidden />{j.applicants} in pipeline</Pill>
                     {j.new_applicants ? <Pill tone="info">{j.new_applicants} new</Pill> : null}
@@ -102,8 +104,10 @@ export function RecruiterNewJobPage() {
   const [params] = useSearchParams();
   const clients = useQuery({ queryKey: ["recruiter", "clients"], queryFn: recruiterService.clients });
   const [form, setForm] = useState({ title: "", location: "", description: "", client_id: params.get("client") ?? "" });
+  const [details, setDetails] = useState(detailsForm());
   const create = useMutation({
-    mutationFn: () => recruiterService.createJob({ title: form.title, location: form.location, description: form.description, client_id: form.client_id || null }),
+    mutationFn: () =>
+      recruiterService.createJob({ title: form.title, location: form.location, description: form.description, client_id: form.client_id || null, ...detailsBody(details), priority: details.priority }),
     onSuccess: (job) => {
       void client.invalidateQueries({ queryKey: ["recruiter"] });
       navigate(`/recruiter/jobs/${job.id}`, { replace: true });
@@ -144,6 +148,7 @@ export function RecruiterNewJobPage() {
               {({ id }) => <Input id={id} value={form.location} maxLength={200} placeholder="e.g. Bengaluru or Remote" onChange={(e) => setForm({ ...form, location: e.target.value })} />}
             </Field>
           </div>
+          <DetailsFields value={details} onChange={setDetails} />
           <Field label="Job description" hint="Include the requirements section: that's what candidates are matched against.">
             {({ id, describedBy }) => (
               <Textarea id={id} rows={14} aria-describedby={describedBy} value={form.description} maxLength={50000} onChange={(e) => setForm({ ...form, description: e.target.value })} />
@@ -169,7 +174,7 @@ export function RecruiterJobPage() {
   const clients = useQuery({ queryKey: ["recruiter", "clients"], queryFn: recruiterService.clients });
   const [confirming, setConfirming] = useState(false);
   const patch = useMutation({
-    mutationFn: (p: { status?: "open" | "closed"; client_id?: string }) => recruiterService.updateJob(jobId, p),
+    mutationFn: (p: Parameters<typeof recruiterService.updateJob>[1]) => recruiterService.updateJob(jobId, p),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["recruiter"] }),
   });
   const remove = useMutation({
@@ -241,6 +246,7 @@ export function RecruiterJobPage() {
           </Tabs>
         </div>
         <aside className="space-y-4">
+          <JobDetailsCard key={`${j.openings}-${j.deadline}-${j.priority}`} job={j} pending={patch.isPending} onSave={(d) => patch.mutate(d)} />
           <ShareLink job={j} />
           <Card>
             <h2 className="font-display text-headline-sm text-on-surface">What candidates are matched on</h2>
@@ -266,6 +272,25 @@ export function RecruiterJobPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+function JobDetailsCard({ job, pending, onSave }: { job: RecruiterJob; pending: boolean; onSave: (d: Parameters<typeof recruiterService.updateJob>[1]) => void }) {
+  const [details, setDetails] = useState(detailsForm(job));
+  return (
+    <Card>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSave({ ...detailsBody(details), priority: details.priority }); }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-headline-sm text-on-surface">Openings and deadline</h2>
+          <span className="flex flex-wrap gap-1.5"><DetailPills openings={job.openings} deadline={job.deadline} priority={job.priority} /></span>
+        </div>
+        {job.added_by_client ? <p className="text-body-sm text-on-surface-variant">{job.client_name} added this requirement from their portal.</p> : null}
+        <div className="[&>div]:grid-cols-1">
+          <DetailsFields value={details} onChange={setDetails} />
+        </div>
+        <Button type="submit" size="sm" variant="secondary" loading={pending}>Save</Button>
+      </form>
+    </Card>
   );
 }
 
@@ -324,6 +349,7 @@ function Pipeline({ jobId }: { jobId: string }) {
                       {a.source === "pool" ? "From your talent pool" : "Applied through the link"} · {formatDate(a.created_at)} · meets{" "}
                       <span className="tnum">{a.required_met}</span> of <span className="tnum">{a.required_total}</span> required
                     </p>
+                    {interviewLine(a) ? <p className="mt-1 text-body-sm font-medium text-on-surface">Interview: {interviewLine(a)}</p> : null}
                     {a.missing_skills.length ? (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className="text-body-sm text-on-surface-variant">Missing</span>
@@ -497,6 +523,7 @@ function ApplicantView({ applicant: a, onChanged }: { applicant: Applicant; onCh
   const [details, setDetails] = useState(() => Object.fromEntries(SUBMISSION_FIELDS.map(([k]) => [k, a[k] ?? ""])) as Record<SubmissionField, string>);
   const update = useMutation({ mutationFn: (p: Parameters<typeof recruiterService.updateApplicant>[1]) => recruiterService.updateApplicant(a.id, p), onSuccess: onChanged });
   const saveDetails = useMutation({ mutationFn: () => recruiterService.updateApplicant(a.id, details), onSuccess: onChanged });
+  const saveInterview = useMutation({ mutationFn: (v: Parameters<typeof recruiterService.updateApplicant>[1]) => recruiterService.updateApplicant(a.id, v), onSuccess: onChanged });
   const record = useMutation({ mutationFn: () => recruiterService.recordConsent(a.id, consent.note), onSuccess: onChanged });
   const forward = useMutation({ mutationFn: () => recruiterService.forward(a.id), onSuccess: onChanged });
   const subscores = ((a.match.subscores ?? []) as Sub[]).filter((s) => s.score != null);
@@ -589,6 +616,15 @@ function ApplicantView({ applicant: a, onChanged }: { applicant: Applicant; onCh
             </div>
           </Card>
 
+          <InterviewCard
+            key={`${a.interview_at}-${a.interview_round}-${a.interview_note}`}
+            value={a}
+            pending={saveInterview.isPending}
+            error={saveInterview.error}
+            onSave={(v) => saveInterview.mutate(v)}
+            hint={`Set it here, or ${client ?? "the client"} sets it from their portal.`}
+          />
+
           <Card>
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveDetails.mutate(); }}>
               <div>
@@ -615,6 +651,7 @@ function ApplicantView({ applicant: a, onChanged }: { applicant: Applicant; onCh
           </Card>
         </aside>
         <div className="min-w-0 space-y-4">
+          <ContactHistory applicantId={a.id} />
           <Card>
             <h2 className="font-display text-headline-sm text-on-surface">Requirements, with proof from the resume</h2>
             <Evidence match={a.match} />

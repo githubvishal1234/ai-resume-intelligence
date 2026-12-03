@@ -4,7 +4,7 @@ import hashlib
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from app.auth.deps import CurrentAuth, get_auth_service
@@ -18,6 +18,7 @@ from app.auth.schemas import (
     RecruiterRegisterRequest,
     RegisterRequest,
     SessionOut,
+    TeamRegisterRequest,
     UserOut,
 )
 from app.auth.service import AuthService, IssuedSession
@@ -25,7 +26,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import NotFound
 from app.core.ratelimit import RateLimiter
 from app.db.session import get_db
-from app.models import Client
+from app.models import Client, User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -107,6 +108,41 @@ def register_recruiter(
         user_agent=request.headers.get("user-agent"),
         account_type="recruiter",
         company_name=body.company_name,
+    )
+    _set_cookie(response, issued, settings)
+    return _session_out(issued)
+
+
+@router.post(
+    "/register/recruiter-team", response_model=SessionOut, status_code=status.HTTP_201_CREATED
+)
+def register_team_member(
+    body: TeamRegisterRequest,
+    request: Request,
+    response: Response,
+    service: Annotated[AuthService, Depends(get_auth_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SessionOut:
+    """A recruiter joining a colleague's agency through its team invite link."""
+    _limiter("register", settings).check(_client_ip(request))
+    owner = service.db.scalar(
+        select(User).where(
+            User.team_invite_token == body.invite_token,
+            User.account_type == "recruiter",
+            User.team_owner_id.is_(None),
+            User.is_active == true(),
+        )
+    )
+    if owner is None:
+        raise NotFound()
+    issued = service.register(
+        email=body.email,
+        password=body.password,
+        display_name=body.display_name,
+        user_agent=request.headers.get("user-agent"),
+        account_type="recruiter",
+        company_name=owner.company_name,
+        team_owner_id=owner.id,
     )
     _set_cookie(response, issued, settings)
     return _session_out(issued)

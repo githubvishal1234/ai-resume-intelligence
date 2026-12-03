@@ -51,6 +51,11 @@ class User(TimestampMixin, Base):
     company_name: Mapped[str | None] = mapped_column(Unicode(200))
     # A client company's staff member: which client (NO ACTION; cleared before a client goes).
     client_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("clients.id"))
+    # A recruiter working in another recruiter's agency, whose clients, requirements and
+    # pool they share (NO ACTION; detached before the owner is deleted).
+    team_owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"))
+    # The agency's team invite link (the owner's account only; unique when set).
+    team_invite_token: Mapped[str | None] = mapped_column(Unicode(64))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Answers the user reuses on application forms (Apply Assist): [{label, value}, ...].
     # Deferred: loaded only when read, so every request that loads a user doesn't carry it.

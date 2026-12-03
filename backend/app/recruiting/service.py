@@ -20,9 +20,11 @@ from app.core.config import Settings
 from app.core.errors import AppError, NotFound
 from app.jobs.analyzer import JobAnalysis, analyze_job
 from app.mail.base import EmailNotConfigured, EmailSendFailed, get_email_sender
-from app.matching.matcher import match
-from app.models import Client, JobApplicant, PoolCandidate, RecruiterJob, User
-from app.resumes.content import ResumeContent
+from app.matching.matcher import experience_years, match
+from app.models import ApplicantActivity, Client, JobApplicant, PoolCandidate, RecruiterJob, User
+from app.output.pdf import render_pdf
+from app.output.templates import TEMPLATES
+from app.resumes.content import Contact, ResumeContent
 from app.resumes.extraction import extract_text, safe_display_name
 from app.resumes.parser import parse_resume
 from app.storage.base import StorageBackend
@@ -35,6 +37,20 @@ VENDOR_STATUSES = ("new", "contacted", "not_interested", "rejected")
 CLIENT_DECISIONS = ("interview", "selected", "rejected")
 MATCH_LIMIT = 25
 DECISION_WORDS = {"interview": "Interview", "selected": "Selected", "rejected": "Rejected"}
+STATUS_WORDS = {
+    "new": "New",
+    "contacted": "Contacted",
+    "not_interested": "Not interested",
+    "rejected": "Rejected",
+}
+INTERVIEW_FIELDS = ("interview_at", "interview_round", "interview_note")
+JOB_DETAILS = ("openings", "deadline", "priority")
+
+
+def interview_text(person: JobApplicant) -> str:
+    """'Round 1 · Fri 05 Dec 2026, 10:00 · Google Meet', or '' when none is set."""
+    when = f"{person.interview_at:%a %d %b %Y, %H:%M}" if person.interview_at else ""
+    return " · ".join(p for p in (person.interview_round, when, person.interview_note) if p)
 
 
 class JobClosed(AppError):
@@ -120,6 +136,144 @@ class RecruitingService:
             except Exception:  # an alert must never undo the action that triggered it
                 logger.exception("recruiting.notify_failed", extra={"template": template})
                 return
+
+    def _log(self, person: JobApplicant, kind: str, text: str, author: str) -> None:
+        """Adds a line to the candidate's history (committed with the change it records)."""
+        self.db.add(
+            ApplicantActivity(
+                applicant_id=person.id, kind=kind, text=text[:1000], author=author[:120]
+            )
+        )
+
+    def _set_interview(self, person: JobApplicant, interview: dict[str, Any]) -> bool:
+        """Applies the given interview fields (None or '' clears one); True if any changed."""
+        before = tuple(getattr(person, f) for f in INTERVIEW_FIELDS)
+        for field in INTERVIEW_FIELDS:
+            if field in interview:
+                value = interview[field]
+                if isinstance(value, str):
+                    value = value.strip()[: 60 if field == "interview_round" else 300] or None
+                setattr(person, field, value)
+        return tuple(getattr(person, f) for f in INTERVIEW_FIELDS) != before
+
+    def activities(self, owner: User, applicant_id: uuid.UUID) -> list[ApplicantActivity]:
+        person, _ = self.applicant(owner, applicant_id)
+        return list(
+            self.db.scalars(
+                select(ApplicantActivity)
+                .where(ApplicantActivity.applicant_id == person.id)
+                .order_by(ApplicantActivity.created_at.desc())
+            )
+        )
+
+    def add_activity(
+        self, owner: User, applicant_id: uuid.UUID, *, kind: str, text: str, author: str
+    ) -> ApplicantActivity:
+        person, _ = self.applicant(owner, applicant_id)
+        row = ApplicantActivity(
+            applicant_id=person.id, kind=kind, text=text.strip()[:1000], author=author[:120]
+        )
+        self.db.add(row)
+        self.db.commit()
+        return row
+
+    # ---- the agency's team ---------------------------------------------------------------
+    def team(self, owner: User) -> list[User]:
+        return list(
+            self.db.scalars(
+                select(User).where(User.team_owner_id == owner.id).order_by(User.created_at)
+            )
+        )
+
+    def team_invite(self, owner: User, *, new: bool = False) -> str:
+        if new or not owner.team_invite_token:
+            owner.team_invite_token = secrets.token_urlsafe(24)
+            self.db.commit()
+        return owner.team_invite_token
+
+    def remove_member(self, owner: User, member_id: uuid.UUID) -> None:
+        """The colleague loses access to the agency's data; their account stays."""
+        member = self.db.get(User, member_id)
+        if member is None or member.team_owner_id != owner.id:
+            raise NotFound()
+        member.team_owner_id = None
+        self.db.commit()
+
+    def team_by_invite(self, token: str) -> User:
+        owner = self.db.scalar(
+            select(User).where(
+                User.team_invite_token == token,
+                User.account_type == "recruiter",
+                User.team_owner_id.is_(None),
+                User.is_active == true(),
+            )
+        )
+        if owner is None:
+            raise NotFound()
+        return owner
+
+    # ---- reports -------------------------------------------------------------------------
+    def report(self, owner: User) -> list[dict[str, Any]]:
+        """Per client: open requirements and how candidates moved through the pipeline."""
+        # ponytail: counted in Python over the agency's rows; move to SQL if agencies get big.
+        names = {
+            c.id: c.name
+            for c in self.db.scalars(select(Client).where(Client.vendor_id == owner.id))
+        }
+        jobs = list(self.db.scalars(select(RecruiterJob).where(RecruiterJob.owner_id == owner.id)))
+        people = (
+            list(
+                self.db.scalars(
+                    select(JobApplicant).where(JobApplicant.job_id.in_([j.id for j in jobs]))
+                )
+            )
+            if jobs
+            else []
+        )
+        job_client = {j.id: j.client_id for j in jobs}
+        rows: dict[uuid.UUID | None, dict[str, Any]] = {}
+
+        def row(client_id: uuid.UUID | None) -> dict[str, Any]:
+            return rows.setdefault(
+                client_id,
+                {
+                    "client_id": client_id,
+                    "client_name": names.get(client_id) if client_id else None,
+                    "open_requirements": 0,
+                    "openings": 0,
+                    "pipeline": 0,
+                    "contacted": 0,
+                    "forwarded": 0,
+                    "interview": 0,
+                    "selected": 0,
+                    "rejected": 0,
+                    "days_to_forward": [],
+                },
+            )
+
+        for client_id in names:
+            row(client_id)
+        for j in jobs:
+            r = row(j.client_id)
+            if j.status == "open":
+                r["open_requirements"] += 1
+                r["openings"] += j.openings or 1
+        for p in people:
+            r = row(job_client[p.job_id])
+            r["pipeline"] += 1
+            if p.status != "new":
+                r["contacted"] += 1
+            if p.forwarded_at:
+                r["forwarded"] += 1
+                r["days_to_forward"].append((p.forwarded_at - p.created_at).total_seconds() / 86400)
+            if p.client_status in ("interview", "selected", "rejected"):
+                r[p.client_status] += 1
+        out = []
+        for r in rows.values():
+            days = r.pop("days_to_forward")
+            r["avg_days_to_forward"] = round(sum(days) / len(days), 1) if days else None
+            out.append(r)
+        return sorted(out, key=lambda r: (r["client_name"] is None, r["client_name"] or ""))
 
     def _client_staff(self, client_id: uuid.UUID) -> list[User]:
         return list(
@@ -247,6 +401,7 @@ class RecruitingService:
         description: str,
         client_id: uuid.UUID | None = None,
         added_by_client: bool = False,
+        details: dict[str, Any] | None = None,
     ) -> RecruiterJob:
         client = self.client(owner, client_id) if client_id else None
         # The posting shows the client's name when there is one: it's their job.
@@ -264,6 +419,9 @@ class RecruitingService:
             apply_token=secrets.token_urlsafe(24),
             added_by_client=added_by_client,
         )
+        for field, value in (details or {}).items():
+            if field in JOB_DETAILS and value is not None:
+                setattr(job, field, value)
         self.db.add(job)
         self.db.commit()
         return job
@@ -278,8 +436,15 @@ class RecruitingService:
         description: str | None = None,
         status: str | None = None,
         client_id: uuid.UUID | None = None,
+        details: dict[str, Any] | None = None,
     ) -> RecruiterJob:
+        """details: openings, deadline, priority; None clears openings or deadline."""
         job = self.job(owner, job_id)
+        for field, value in (details or {}).items():
+            if field in JOB_DETAILS:
+                setattr(
+                    job, field, value if value is not None or field != "priority" else job.priority
+                )
         if title is not None:
             job.title = title
         if location is not None:
@@ -311,14 +476,42 @@ class RecruitingService:
         self._drop_files(keys)
 
     # ---- talent pool (vendor) ------------------------------------------------------------
-    def pool(self, vendor: User, q: str = "") -> list[PoolCandidate]:
-        query = select(PoolCandidate).where(PoolCandidate.vendor_id == vendor.id)
-        if q.strip():
-            term = q.strip()
-            query = query.where(
-                or_(PoolCandidate.name.contains(term), PoolCandidate.email.contains(term))
+    def pool(
+        self, vendor: User, q: str = "", min_years: float | None = None
+    ) -> list[PoolCandidate]:
+        """Every word of `q` must appear in the name, email, summary, skills or experience."""
+        # ponytail: filtered in Python, since skills live in the resume JSON; a search index
+        # is the upgrade if pools reach many thousands.
+        rows = list(
+            self.db.scalars(
+                select(PoolCandidate)
+                .where(PoolCandidate.vendor_id == vendor.id)
+                .order_by(PoolCandidate.created_at.desc())
             )
-        return list(self.db.scalars(query.order_by(PoolCandidate.created_at.desc())))
+        )
+        terms = q.lower().split()
+        if not terms and min_years is None:
+            return rows
+        today = date.today()
+        found = []
+        for c in rows:
+            content = ResumeContent.model_validate(c.resume_content)
+            if terms:
+                hay = " ".join(
+                    [c.name, c.email or "", content.contact.headline, content.contact.location]
+                    + [content.summary]
+                    + [s.name for s in content.skills]
+                    + [
+                        " ".join([e.title, e.company, e.location, *e.bullets])
+                        for e in content.experience
+                    ]
+                ).lower()
+                if not all(t in hay for t in terms):
+                    continue
+            if min_years is not None and (experience_years(content, today)[0] or 0) < min_years:
+                continue
+            found.append(c)
+        return found
 
     def pool_candidate(self, vendor: User, candidate_id: uuid.UUID) -> PoolCandidate:
         candidate = self.db.get(PoolCandidate, candidate_id)
@@ -500,21 +693,30 @@ class RecruitingService:
         status: str | None = None,
         notes: str | None = None,
         details: dict[str, str] | None = None,
+        interview: dict[str, Any] | None = None,
+        actor: str | None = None,
     ) -> JobApplicant:
         """details: current_ctc, expected_ctc, notice_period; an empty value clears one."""
         person, _ = self.applicant(owner, applicant_id)
-        if status is not None:
+        author = actor or owner.display_name
+        if status is not None and status != person.status:
             person.status = status
+            self._log(person, "event", f"Status: {STATUS_WORDS.get(status, status)}", author)
         if notes is not None:
             person.notes = notes.strip() or None
         for field in ("current_ctc", "expected_ctc", "notice_period"):
             if details and field in details:
                 setattr(person, field, details[field].strip()[:60] or None)
+        if interview and self._set_interview(person, interview):
+            text = interview_text(person)
+            self._log(
+                person, "event", f"Interview: {text}" if text else "Interview cleared", author
+            )
         self.db.commit()
         return person
 
     def record_consent(
-        self, owner: User, applicant_id: uuid.UUID, note: str | None
+        self, owner: User, applicant_id: uuid.UUID, note: str | None, actor: str | None = None
     ) -> JobApplicant:
         """The candidate said they're interested and agreed to be put forward to the client."""
         person, _ = self.applicant(owner, applicant_id)
@@ -522,10 +724,14 @@ class RecruitingService:
         person.consent_note = (note or "").strip()[:500] or None
         if person.status not in ("forwarded",):
             person.status = "interested"
+        text = "Consent recorded" + (f": {person.consent_note}" if person.consent_note else "")
+        self._log(person, "event", text, actor or owner.display_name)
         self.db.commit()
         return person
 
-    def forward(self, owner: User, applicant_id: uuid.UUID) -> JobApplicant:
+    def forward(
+        self, owner: User, applicant_id: uuid.UUID, actor: str | None = None
+    ) -> JobApplicant:
         person, job = self.applicant(owner, applicant_id)
         if person.consent_at is None or job.client_id is None:
             raise ForwardNotAllowed()
@@ -533,6 +739,9 @@ class RecruitingService:
         person.status = "forwarded"
         person.forwarded_at = person.forwarded_at or datetime.now(UTC)
         person.client_status = person.client_status or "pending"
+        if first_time:
+            client = self.client_name(job.client_id) or "the client"
+            self._log(person, "event", f"Forwarded to {client}", actor or owner.display_name)
         self.db.commit()
         if first_time:
             self._notify(
@@ -607,16 +816,25 @@ class RecruitingService:
         *,
         decision: str | None,
         feedback: str | None,
+        interview: dict[str, Any] | None = None,
     ) -> JobApplicant:
         person, job = self.forwarded_one(client_user, applicant_id)
         before = (person.client_status, person.client_feedback)
-        if decision is not None:
+        who = f"{client_user.display_name} ({client_user.company_name})"
+        if decision is not None and decision != person.client_status:
             person.client_status = decision
-        if feedback is not None:
+            self._log(person, "event", f"Client decision: {DECISION_WORDS[decision]}", who)
+        if feedback is not None and (feedback.strip() or None) != person.client_feedback:
             person.client_feedback = feedback.strip() or None
+            if person.client_feedback:
+                self._log(person, "event", f"Client feedback: {person.client_feedback}", who)
+        moved = bool(interview) and self._set_interview(person, interview or {})
+        if moved:
+            text = interview_text(person)
+            self._log(person, "event", f"Interview: {text}" if text else "Interview cleared", who)
         self.db.commit()
         vendor = self.db.get(User, job.owner_id)
-        if vendor and (person.client_status, person.client_feedback) != before:
+        if vendor and ((person.client_status, person.client_feedback) != before or moved):
             self._notify(
                 [vendor],
                 "client_decision",
@@ -626,11 +844,34 @@ class RecruitingService:
                 job_title=job.title,
                 decision=DECISION_WORDS.get(person.client_status or "", "Awaiting decision"),
                 feedback=person.client_feedback,
+                interview=interview_text(person),
             )
         return person
 
+    def client_resume(self, client_user: User, applicant_id: uuid.UUID) -> tuple[str, bytes]:
+        """A PDF of the forwarded profile without contact details or links."""
+        person, _ = self.forwarded_one(client_user, applicant_id)
+        content = ResumeContent.model_validate(person.resume_content)
+        c = content.contact
+        safe = content.model_copy(
+            update={
+                "contact": Contact(
+                    full_name=c.full_name or person.name, headline=c.headline, location=c.location
+                ),
+                "projects": [p.model_copy(update={"url": ""}) for p in content.projects],
+            }
+        )
+        pdf = render_pdf(safe, TEMPLATES["classic"], person.name)
+        return f"{safe_display_name(person.name)} - profile.pdf", pdf
+
     def client_add_job(
-        self, client_user: User, *, title: str, location: str | None, description: str
+        self,
+        client_user: User,
+        *,
+        title: str,
+        location: str | None,
+        description: str,
+        details: dict[str, Any] | None = None,
     ) -> RecruiterJob:
         """The client adds a requirement from its portal; it belongs to their vendor."""
         client = self.db.get(Client, client_user.client_id)
@@ -645,6 +886,7 @@ class RecruitingService:
             description=description,
             client_id=client.id,
             added_by_client=True,
+            details=details,
         )
         self._notify(
             [vendor],

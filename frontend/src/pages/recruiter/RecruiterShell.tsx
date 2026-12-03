@@ -1,4 +1,4 @@
-import { Briefcase, Building2, LogOut, Users } from "lucide-react";
+import { BarChart3, Briefcase, Building2, LogOut, UserPlus, Users } from "lucide-react";
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -12,6 +12,8 @@ const NAV = [
   { to: "/recruiter", label: "Requirements", icon: Briefcase },
   { to: "/recruiter/clients", label: "Clients", icon: Building2 },
   { to: "/recruiter/pool", label: "Talent pool", icon: Users },
+  { to: "/recruiter/reports", label: "Reports", icon: BarChart3 },
+  { to: "/recruiter/team", label: "Team", icon: UserPlus },
 ];
 
 /**
@@ -45,8 +47,8 @@ export function RecruiterShell() {
             <span className="hidden rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed sm:inline">for Recruiters</span>
           </Link>
           <nav aria-label="Recruiter" className="ml-2 flex gap-1">
-            {NAV.map(({ to, label, icon: Icon }) => {
-              const active = to === "/recruiter" ? !/^\/recruiter\/(clients|pool)/.test(pathname) : pathname.startsWith(to);
+            {NAV.filter((n) => n.to !== "/recruiter/team" || !user.team_owner_id).map(({ to, label, icon: Icon }) => {
+              const active = to === "/recruiter" ? !/^\/recruiter\/(clients|pool|reports|team)/.test(pathname) : pathname.startsWith(to);
               return (
                 <Link
                   key={to}

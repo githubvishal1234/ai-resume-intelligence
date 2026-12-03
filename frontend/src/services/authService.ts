@@ -5,6 +5,7 @@ export type SessionInfo = components["schemas"]["SessionOut"];
 export type RegisterInput = components["schemas"]["RegisterRequest"];
 export type RecruiterRegisterInput = components["schemas"]["RecruiterRegisterRequest"];
 export type ClientRegisterInput = components["schemas"]["ClientRegisterRequest"];
+export type TeamRegisterInput = components["schemas"]["TeamRegisterRequest"];
 export type LoginInput = components["schemas"]["LoginRequest"];
 export type AuthOptions = components["schemas"]["AuthOptionsOut"];
 export type ResetConfirmInput = components["schemas"]["PasswordResetConfirm"];
@@ -23,6 +24,8 @@ export const authService = {
     remember(await api.post<SessionInfo>("/auth/register/recruiter", input)),
   registerClient: async (input: ClientRegisterInput) =>
     remember(await api.post<SessionInfo>("/auth/register/client", input)),
+  registerTeam: async (input: TeamRegisterInput) =>
+    remember(await api.post<SessionInfo>("/auth/register/recruiter-team", input)),
   logout: async () => {
     await api.post<void>("/auth/logout");
     setCsrfToken(null);

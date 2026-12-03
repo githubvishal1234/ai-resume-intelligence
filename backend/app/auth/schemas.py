@@ -31,6 +31,12 @@ class RecruiterRegisterRequest(RegisterRequest):
         return value
 
 
+class TeamRegisterRequest(RegisterRequest):
+    """A recruiter joining a colleague's agency through its team invite link."""
+
+    invite_token: str = Field(min_length=10, max_length=64)
+
+
 class ClientRegisterRequest(RegisterRequest):
     """A client company's staff member joining through the vendor's invite link."""
 
@@ -51,6 +57,8 @@ class UserOut(BaseModel):
     is_admin: bool = False
     account_type: str = "candidate"
     company_name: str | None = None
+    # Set for a recruiter who works in another recruiter's agency.
+    team_owner_id: uuid.UUID | None = None
 
 
 class SessionOut(BaseModel):
