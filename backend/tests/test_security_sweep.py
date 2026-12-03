@@ -23,6 +23,13 @@ PUBLIC = {
     # The public template gallery offers fonts before sign-in; they hold no user data.
     ("GET", "/api/v1/output/fonts"),
     ("GET", "/api/v1/output/fonts/{name}.ttf"),
+    # Recruiter and client company sign-up; a client joins with its vendor's invite token.
+    ("POST", "/api/v1/auth/register/recruiter"),
+    ("POST", "/api/v1/auth/register/client"),
+    ("GET", "/api/v1/client-invites/{token}"),
+    # A job's public apply page: anyone with the link can read it and apply.
+    ("GET", "/api/v1/careers/{token}"),
+    ("POST", "/api/v1/careers/{token}/apply"),
 }
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 

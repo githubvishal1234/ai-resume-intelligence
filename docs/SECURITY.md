@@ -80,6 +80,30 @@
   titles and descriptions are reduced to text.
 - Searches are limited per user (30 per 10 minutes, per process), and another user's resume answers 404.
 
+## Platform admin
+- `/admin` (API and page) is for Cortracker staff. Admin is granted only from the server's command
+  line (`python -m app.admin.grant email`, `--revoke` to remove); no screen can grant it. Anyone
+  else gets 404, so the admin area isn't advertised.
+- Admins see accounts and usage counts only, never resumes, jobs, applications or AI text.
+- Suspend, reactivate and delete each need the admin's own password; a wrong password is audited.
+  Admins can't act on themselves or on other admins.
+- Suspending signs the user out everywhere at once (their sessions are deleted) and sign-in is
+  refused while `is_active` is off. Deleting runs the same full erase as "Delete my account".
+- Every admin action, including grants from the command line, is written to `audit_logs`
+  (`admin.*`) and shown in the admin's audit log.
+
+## Recruiter portal and public apply links
+- Recruiter accounts (`account_type = 'recruiter'`) sign up at `/recruiter/register` and use only
+  `/recruiter`; the job seeker app sends them there. Recruiter API routes answer 404 to job
+  seekers. Job seekers' own resumes are never shown to recruiters.
+- Each job's apply link carries a random 32-character token, not the job id. `GET /careers/{token}`
+  shows only the posting; `POST /careers/{token}/apply` needs no account, requires the
+  applicant's explicit consent, accepts PDF/DOCX/TXT within the upload limit, and is rate
+  limited per address (10 per 10 minutes, per process). One application per email per job.
+- A recruiter reads and changes only applicants to their own jobs (404 otherwise). Deleting a
+  job, or the recruiter's account, deletes its applicants and their stored resume files.
+- Applicants are scored with the rule-based matcher only: no AI provider sees their resume.
+
 ## AI providers
 - The career assistant (`app/assistant`) sends the signed-in user's own resume, saved jobs, matches and
   applications (owner-scoped queries) with each question, as a user message. Its links are kept only for

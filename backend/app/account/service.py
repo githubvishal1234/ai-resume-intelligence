@@ -23,7 +23,16 @@ from app.core.config import Settings
 from app.core.errors import AppError, NotFound
 from app.core.security import hash_password, verify_password
 from app.db import cleanup
-from app.models import AuditLog, ResumeFile, User, UserSession
+from app.models import (
+    AuditLog,
+    Client,
+    JobApplicant,
+    PoolCandidate,
+    RecruiterJob,
+    ResumeFile,
+    User,
+    UserSession,
+)
 from app.storage.base import StorageBackend
 
 logger = logging.getLogger(__name__)
@@ -117,6 +126,10 @@ class AccountService:
 
     def delete_account(self, password: str) -> None:
         self._require_password(password, "account.deleted", "password")
+        self.erase()
+
+    def erase(self, admin_id: uuid.UUID | None = None) -> None:
+        """Deletes `self.user` and everything they own. `admin_id`: an admin is deleting them."""
         # Stop Pro charges before anything is deleted; if that fails, nothing is deleted.
         BillingService(self.db, self.settings, self.user, self.request_id).cancel_now_for_deletion()
         user_id = self.user.id
@@ -125,6 +138,26 @@ class AccountService:
         )
         if self.storage.exists(photo_key(user_id)):
             keys.append(photo_key(user_id))
+        # A vendor's talent pool files go too, and its clients' staff accounts first (their
+        # link to the client is NO ACTION, so they must not outlive it).
+        keys += list(
+            self.db.scalars(
+                select(PoolCandidate.file_key).where(PoolCandidate.vendor_id == user_id)
+            )
+        )
+        self.db.execute(
+            delete(User).where(
+                User.client_id.in_(select(Client.id).where(Client.vendor_id == user_id))
+            )
+        )
+        # A recruiter's applicants' resumes go with their jobs.
+        keys += list(
+            self.db.scalars(
+                select(JobApplicant.file_key)
+                .join(RecruiterJob, RecruiterJob.id == JobApplicant.job_id)
+                .where(RecruiterJob.owner_id == user_id)
+            )
+        )
         cleanup.account(self.db, user_id)
         self.db.execute(delete(User).where(User.id == user_id))
         # Kept without the user: the audit trail records that a deletion happened, not who.
@@ -137,6 +170,15 @@ class AccountService:
             resource_id=str(user_id),
             details={"files": str(len(keys))},
         )
+        if admin_id is not None:
+            self.audit.record(
+                action="admin.user_deleted",
+                outcome="success",
+                actor_user_id=admin_id,
+                request_id=self.request_id,
+                resource_type="user",
+                resource_id=str(user_id),
+            )
         self.db.commit()
         for key in keys:
             try:

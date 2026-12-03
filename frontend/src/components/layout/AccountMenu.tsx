@@ -1,4 +1,4 @@
-import { ChevronDown, Loader2, LogOut, Settings } from "lucide-react";
+import { ChevronDown, Loader2, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useDismiss } from "@/hooks/useDismiss";
@@ -19,8 +19,8 @@ function initials(name: string): string {
 const ITEM =
   "flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-body-md text-on-surface transition-colors hover:bg-surface-container-low";
 
-/** The signed-in user in the header: who they are, Settings and Sign out. */
-export function AccountMenu({ user }: { user: { display_name: string; email: string } }) {
+/** The signed-in user in the header: who they are, Settings, Admin (admins only) and Sign out. */
+export function AccountMenu({ user }: { user: { display_name: string; email: string; is_admin?: boolean } }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -58,6 +58,13 @@ export function AccountMenu({ user }: { user: { display_name: string; email: str
                 <Settings className="size-4 text-on-surface-variant" aria-hidden /> Settings
               </Link>
             </li>
+            {user.is_admin ? (
+              <li>
+                <Link to="/admin" onClick={() => setOpen(false)} className={ITEM}>
+                  <ShieldCheck className="size-4 text-on-surface-variant" aria-hidden /> Admin
+                </Link>
+              </li>
+            ) : null}
             <li>
               <button
                 type="button"
