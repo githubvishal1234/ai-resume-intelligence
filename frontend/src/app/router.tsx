@@ -58,6 +58,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, path: "/", element: <DashboardPage /> },
           { path: "/settings", ...page(() => import("@/pages/SettingsPage"), "SettingsPage") },
+          { path: "/admin", ...page(() => import("@/pages/admin/AdminPage"), "AdminPage") },
           { path: "/resumes", ...page(() => import("@/pages/resumes/ResumesPage"), "ResumesPage") },
           { path: "/resumes/upload", ...page(() => import("@/pages/resumes/UploadPage"), "UploadPage") },
           { path: "/resumes/new", ...page(() => import("@/pages/resumes/QuickBuilderPage"), "QuickBuilderPage") },

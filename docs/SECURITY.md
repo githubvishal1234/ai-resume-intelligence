@@ -80,6 +80,18 @@
   titles and descriptions are reduced to text.
 - Searches are limited per user (30 per 10 minutes, per process), and another user's resume answers 404.
 
+## Platform admin
+- `/admin` (API and page) is for Cortracker staff. Admin is granted only from the server's command
+  line (`python -m app.admin.grant email`, `--revoke` to remove); no screen can grant it. Anyone
+  else gets 404, so the admin area isn't advertised.
+- Admins see accounts and usage counts only, never resumes, jobs, applications or AI text.
+- Suspend, reactivate and delete each need the admin's own password; a wrong password is audited.
+  Admins can't act on themselves or on other admins.
+- Suspending signs the user out everywhere at once (their sessions are deleted) and sign-in is
+  refused while `is_active` is off. Deleting runs the same full erase as "Delete my account".
+- Every admin action, including grants from the command line, is written to `audit_logs`
+  (`admin.*`) and shown in the admin's audit log.
+
 ## AI providers
 - The career assistant (`app/assistant`) sends the signed-in user's own resume, saved jobs, matches and
   applications (owner-scoped queries) with each question, as a user message. Its links are kept only for

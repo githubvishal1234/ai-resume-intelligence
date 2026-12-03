@@ -28,6 +28,8 @@ class User(TimestampMixin, Base):
     password_hash: Mapped[str] = mapped_column(UnicodeText, nullable=False)
     display_name: Mapped[str] = mapped_column(Unicode(120), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("1"))
+    # Platform admin (Cortracker staff), granted only by command: python -m app.admin.grant
+    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("0"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Answers the user reuses on application forms (Apply Assist): [{label, value}, ...].
     # Deferred: loaded only when read, so every request that loads a user doesn't carry it.
