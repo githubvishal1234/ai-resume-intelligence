@@ -75,20 +75,21 @@
   --text-headline-md: 22px;
   --text-headline-md--line-height: 28px;
   --text-headline-md--letter-spacing: -0.015em;
-  --text-headline-sm: 18px;
-  --text-headline-sm--line-height: 24px;
+  --text-headline-sm: 19px;
+  --text-headline-sm--line-height: 26px;
   --text-headline-sm--letter-spacing: -0.01em;
-  --text-body-lg: 16px;
-  --text-body-lg--line-height: 24px;
-  --text-body-md: 14px;
-  --text-body-md--line-height: 20px;
-  --text-body-sm: 12px;
-  --text-body-sm--line-height: 16px;
-  --text-label-md: 13px;
-  --text-label-md--line-height: 16px;
+  /* Body and label sizes are 1px up from the first design: easier to read at laptop distance. */
+  --text-body-lg: 17px;
+  --text-body-lg--line-height: 26px;
+  --text-body-md: 15px;
+  --text-body-md--line-height: 22px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-label-md: 14px;
+  --text-label-md--line-height: 18px;
   --text-label-md--letter-spacing: 0.01em;
-  --text-label-sm: 11px;
-  --text-label-sm--line-height: 14px;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
   --text-label-sm--letter-spacing: 0.02em;
   --text-code-sm: 12px;
   --text-code-sm--line-height: 16px;
@@ -316,8 +317,8 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 15px;
+    line-height: 22px;
     -webkit-font-smoothing: antialiased;
   }
   /* Visible keyboard focus everywhere. */

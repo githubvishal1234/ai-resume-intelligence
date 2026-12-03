@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from "@/constants/branding";
+import { COMPANY_NAME, PRODUCT_NAME } from "@/constants/branding";
 
 /**
  * "Verified line": two resume lines, and the last line turns into a tick.
@@ -14,11 +14,15 @@ export function BrandIcon({ className = "size-8" }: { className?: string }) {
   );
 }
 
-export function BrandMark() {
+export function BrandMark({ byline = false }: { byline?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <BrandIcon className="size-7 shrink-0" />
-      <span className="truncate font-display text-[15px] font-semibold leading-tight tracking-[-0.01em] text-on-surface">{PRODUCT_NAME}</span>
+      {/* Phone headers are tight: the old, smaller size there; a touch larger from tablets up. */}
+      <BrandIcon className="size-7 shrink-0 sm:size-8" />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-display text-[15px] font-semibold sm:text-[16px] leading-tight tracking-[-0.01em] text-on-surface">{PRODUCT_NAME}</span>
+        {byline ? <span className="truncate text-[11px] font-medium leading-tight tracking-[0.04em] text-outline">by {COMPANY_NAME}</span> : null}
+      </span>
     </div>
   );
 }
