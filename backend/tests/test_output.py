@@ -22,6 +22,7 @@ from app.output.templates import (
     with_skills,
 )
 from app.resumes.content import Contact, Experience, Project, ResumeContent, Skill
+from app.resumes.extraction import extract_text
 from app.resumes.parser import parse_resume
 from tests.conftest import login_as
 from tests.fixtures import SAMPLE_TEXT
@@ -335,3 +336,43 @@ def test_skills_query_reaches_the_pdf(user_client: TestClient) -> None:
     assert user_client.get(f"{base}/export.pdf?template=classic&skills=table").status_code == 200
     assert user_client.get(f"{base}/ats?template=classic&skills=table").status_code == 200
     assert user_client.get(f"{base}/export.pdf?skills=chart").status_code == 422
+
+
+def _links(pdf: bytes) -> set[str]:
+    return {
+        str(a.get_object()["/A"]["/URI"])
+        for page in PdfReader(io.BytesIO(pdf)).pages
+        for a in page.get("/Annots") or []
+    }
+
+
+@pytest.mark.parametrize("template", ["engineer", "banner-teal", "sidebar-navy", "split-navy"])
+def test_contact_details_and_project_links_are_clickable(template: str) -> None:
+    content = parse_resume(SAMPLE_TEXT).content
+    content.contact.links = ["linkedin.com/in/priya", "javascript:alert(1)"]
+    content.projects = [Project(name="Ledger", url="https://example.com/a?b=1&c=2")]
+    pdf = render_pdf(content, TEMPLATES[template])
+    assert _links(pdf) == {
+        "mailto:priya.raman@example.com",
+        "https://linkedin.com/in/priya",
+        "https://example.com/a?b=1&c=2",
+    }
+    assert "javascript:alert(1)" in _text(pdf)  # shown as plain text, never a link
+
+
+def test_a_long_contact_line_never_ends_in_a_separator() -> None:
+    content = parse_resume(SAMPLE_TEXT).content
+    content.contact.links = [f"example.com/a-rather-long-profile-{i}" for i in range(5)]
+    for template in ("classic", "engineer", "monogram-navy", "statement-teal"):
+        lines = [ln.strip() for ln in _text(render_pdf(content, TEMPLATES[template])).splitlines()]
+        assert not [ln for ln in lines if ln.endswith("|") or ln.startswith("|")], template
+
+
+@pytest.mark.parametrize("template", ["classic", "engineer", "graduate", "split-navy"])
+def test_an_exported_pdf_imports_back_with_the_same_roles(template: str) -> None:
+    content = parse_resume(SAMPLE_TEXT).content
+    text = extract_text("r.pdf", render_pdf(content, TEMPLATES[template]), 10**7).text
+    again = parse_resume(text).content
+    key = lambda e: (e.title, e.company, e.start_date, e.current, len(e.bullets))  # noqa: E731
+    assert [key(e) for e in again.experience] == [key(e) for e in content.experience]
+    assert [s.name for s in again.skills] == [s.name for s in content.skills]

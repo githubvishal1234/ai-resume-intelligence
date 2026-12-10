@@ -83,7 +83,7 @@ export function TemplatesPage() {
             </Button>
           </div>
         ) : (
-          <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((t) => (
               <li key={t.id} className="group relative rounded-card border border-hairline bg-surface-container-lowest p-3 shadow-level-1 transition hover:-translate-y-0.5 hover:shadow-level-3">
                 <div className="rounded-control bg-surface-container-low p-3">

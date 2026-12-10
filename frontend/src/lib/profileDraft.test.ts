@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_RESUME } from "@/lib/resumeHelpers";
+import { SAMPLE_RESUME } from "@/test/sampleResume";
 import type { ResumeDoc } from "@/services/resumeService";
 import { ABOUT_LIMIT, draftProfile, HEADLINE_LIMIT, measuredClause, topSkills } from "./profileDraft";
 

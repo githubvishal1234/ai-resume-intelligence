@@ -1,8 +1,9 @@
 """Embedded TrueType fonts for PDF output.
 
-The DejaVu fonts (see fonts/LICENSE) cover Latin, Greek, Cyrillic and many symbols, so names
-like "José Núñez" and symbols like ₹ or → render as real text. Only the glyphs a PDF uses are
-embedded. Scripts the fonts do not cover (for example CJK) are reported by the ATS check.
+The templates' own fonts (Inter, Lato, Carlito, EB Garamond) cover Latin, Greek, Cyrillic and
+common symbols, so names like "José Núñez" and symbols like ₹ or → render as real text. Only the
+glyphs a PDF uses are embedded. Scripts the fonts do not cover (for example CJK) are reported by
+the ATS check.
 """
 
 from __future__ import annotations
@@ -51,11 +52,7 @@ CHOICES = [
 ]
 CHOICE_IDS = {c.id for c in CHOICES}
 
-FONT_FILES = {
-    name: f"{name}.ttf"
-    for base in ["DejaVuSans", "DejaVuSerif", *CHOICE_IDS]
-    for name in (base, f"{base}-Bold")
-}
+FONT_FILES = {name: f"{name}.ttf" for base in CHOICE_IDS for name in (base, f"{base}-Bold")}
 
 
 @cache

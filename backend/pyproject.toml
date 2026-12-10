@@ -4,7 +4,8 @@ version = "0.1.0"
 description = "Backend for CorCareer AI"
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi>=0.115",
+  # 0.165.1 changes the OpenAPI output for uploads: raise this together with `npm run gen:api`.
+  "fastapi>=0.115,<0.165.1",
   "uvicorn[standard]>=0.30",
   "sqlalchemy>=2.0",
   "alembic>=1.13",

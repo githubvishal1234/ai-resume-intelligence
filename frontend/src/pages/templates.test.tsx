@@ -27,7 +27,7 @@ describe("Template gallery", () => {
 
     await user.click(screen.getByRole("radio", { name: "CVs" }));
     expect(screen.getByRole("link", { name: /Academic CV/ })).toHaveAttribute("href", "/cv-builder?template=cv-academic&font=Carlito");
-  });
+  }, 20_000); // role queries over 81 full-page previews are slow in jsdom when the suite runs in parallel
 });
 
 describe("Template gallery layouts", () => {

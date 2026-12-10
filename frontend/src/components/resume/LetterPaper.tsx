@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { templateStyle } from "@/constants/templates";
 import { cn } from "@/lib/cn";
 import type { Contact } from "@/services/resumeService";
+import { fontFamily } from "./resumeFonts";
 
 const pt = (n: number) => `calc(${n} * 100cqw / 595.28)`;
 const MM = 2.8346;
@@ -32,7 +33,7 @@ export function LetterPaper({
   const t = templateStyle(template);
   const size = t.bodyPt + 0.5;
   const page: CSSProperties = {
-    fontFamily: t.serif ? 'Georgia, "Times New Roman", serif' : '"DM Sans Variable", ui-sans-serif, system-ui, sans-serif',
+    fontFamily: `${fontFamily(t.font)}, ` + (t.serif ? 'Georgia, "Times New Roman", serif' : '"DM Sans Variable", ui-sans-serif, system-ui, sans-serif'),
     fontSize: pt(size),
     lineHeight: 1.45,
     padding: pt((t.marginMm + 4) * MM),

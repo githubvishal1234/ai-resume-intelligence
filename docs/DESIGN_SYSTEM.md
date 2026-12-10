@@ -84,23 +84,29 @@ Scores below 60 are **critical** (red), 60–79 **warning** (amber), and 80 or a
 | `TemplatePicker` (`components/resume`) | Radio group of templates, each a live `ResumePaper`. Used by the quick builder and the Resume Builder. |
 
 ## Resume templates
-There are **81 templates**: 79 resumes and 2 CVs. The PDF templates live in
+There are **83 templates**: 81 resumes and 2 CVs. The PDF templates live in
 `backend/app/output/templates.py`; the preview copies their values in
 `frontend/src/constants/templates.ts`. When a template is added or changed, update both. Every
 template is real, selectable text with title-case standard headings in a fixed reading order (the
 ATS check relies on them). The public gallery is `/templates`, filtered by style, layout, photo,
 colour, font and header.
 
-### The seven originals
+Every template sets its own bundled font (EB Garamond, Inter, Lato or Carlito), and the preview loads
+the same file the PDF embeds. Titles are bold with the organisation beside them, dates sit at the
+right margin, places and dates are grey, and links are clickable.
+
+### The nine originals
 | Template | Type | Header | Headings |
 |---|---|---|---|
+| Engineer | EB Garamond, one page | Centred, large name | Black, ruled, UPPERCASE; experience and projects before skills |
+| Graduate | Carlito, one page | Centred | Navy, ruled, UPPERCASE; education and projects first |
 | Classic | Sans | Left | Navy, ruled |
 | Modern | Sans | Left, large name | Indigo, ruled |
 | Executive | Serif | Centred | Navy, ruled |
 | Minimal | Sans | Centred, wide margins | Grey, no rule |
 | Compact | Sans | Left, tight spacing | Black, no rule |
 | Serif | Serif | Left | Black, ruled |
-| One Page | Sans, 8.8 pt, 1.2 line height, 11 mm margins | Left | Black, ruled, UPPERCASE |
+| One Page | Sans, 9.8 pt, 1.2 line height, 11 mm margins | Left | Black, ruled, UPPERCASE |
 
 The two CV templates (Academic CV, Professional CV) lead with education and keep every section.
 
@@ -111,18 +117,18 @@ white text above 4.5:1, which a test checks.
 
 | Design | Layout | Header | What sets it apart |
 |---|---|---|---|
-| Banner | One column | Name and contact on a solid colour band | Ruled headings |
+| Banner | One column | Name and contact on an edge-to-edge colour band | Ruled headings |
 | Stripe | One column | Plain, accent stripe down the left edge | Colour headings |
 | Ribbon | One column | Plain | Headings on a light tint of the accent |
 | Elegant | One column | Centred, serif | Tinted heading ribbons |
 | Statement | One column | Serif name on a colour band, centred | Ruled serif headings |
-| Split | One column | Name left, contact stacked right | Dates right-aligned |
-| Monogram | One column | Initials in an accent square, serif | Dates right-aligned |
-| Ledger | One column | Plain, compact | Dates right-aligned, skills in a 3-column grid |
+| Split | One column | Name left, contact stacked right | Ruled headings |
+| Monogram | One column | Initials in an accent square, serif | Ruled serif headings |
+| Ledger | One column | Plain, compact | Skills in a 3-column grid |
 | Portrait | One column | Photo beside the name | Ruled headings |
 | Sidebar | Sidebar | Name and contact at the top of a solid colour sidebar | Skills and certifications in the sidebar |
 | Portfolio | Sidebar | Photo, name and contact in a tinted sidebar | As Sidebar, with dark text |
-| Timeline | Timeline | Plain | Roles and education with dates in a gutter beside an accent line; skills grid |
+| Timeline | Timeline | Plain | Roles and education with dates in a gutter beside an accent line |
 
 ### Layouts and reading order
 - **One column:** sections in `RESUME_ORDER` (or `CV_ORDER`).
