@@ -1,4 +1,4 @@
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { Fragment, memo, type CSSProperties, type ReactNode } from "react";
 import { arrange, SIDEBAR_SECTIONS, templateStyle, type SectionKey } from "@/constants/templates";
 import { cn } from "@/lib/cn";
 import type { ResumeDoc } from "@/services/resumeService";
@@ -9,6 +9,8 @@ import { fontFamily } from "./resumeFonts";
 const pt = (n: number) => `calc(${n} * 100cqw / 595.28)`;
 const MM = 2.8346;
 const A4_WIDTH_PT = 595.28;
+/** Dates, places and other secondary text; mirrors MUTED in pdf.py. */
+const MUTED = "#4b5563";
 
 const HEADINGS = { summary: "Summary", experience: "Experience", education: "Education", skills: "Skills", projects: "Projects", certifications: "Certifications" };
 
@@ -35,8 +37,8 @@ function Bullets({ items }: { items: string[] }) {
   return (
     <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
       {items.map((b, i) => (
-        <li key={i} style={{ paddingLeft: pt(10), textIndent: pt(-10), marginTop: pt(1) }}>
-          <span aria-hidden style={{ display: "inline-block", width: pt(10), textIndent: 0 }}>•</span>
+        <li key={i} style={{ paddingLeft: "1.2em", textIndent: "-1.2em", marginTop: pt(1.5) }}>
+          <span aria-hidden style={{ display: "inline-block", width: "1.2em", textIndent: 0 }}>•</span>
           {b}
         </li>
       ))}
@@ -51,8 +53,10 @@ function Bullets({ items }: { items: string[] }) {
  *
  * `photoUrl` is the user's photo for photo templates; without one, samples show the initials
  * (the PDF then simply has no photo).
+ *
+ * Memoized: the gallery shows dozens, and filtering must not redraw the ones that stay.
  */
-export function ResumePaper({
+export const ResumePaper = memo(function ResumePaper({
   doc,
   template,
   className,
@@ -72,19 +76,21 @@ export function ResumePaper({
   skillsTable?: boolean;
 }) {
   const t = templateStyle(template);
-  const chosenFont = fontFamily(font);
+  const family = fontFamily(font) ?? fontFamily(t.font);
   const body = t.bodyPt;
   const sidebar = t.layout === "sidebar";
   const solid = sidebar && t.sidebarFill === "solid";
   const margin = t.marginMm * MM;
+  const top = Math.min(margin, 15 * MM);
+  const gap = 10 * MM;
   const sideWidthPt = (A4_WIDTH_PT - 2 * margin) * 0.32;
   const page: CSSProperties = {
     fontFamily:
-      (chosenFont ? `${chosenFont}, ` : "") +
+      (family ? `${family}, ` : "") +
       (t.serif ? 'Georgia, "Times New Roman", serif' : '"DM Sans Variable", ui-sans-serif, system-ui, sans-serif'),
     fontSize: pt(body),
     lineHeight: t.lineHeight ?? 1.35,
-    padding: pt(margin),
+    padding: `${pt(top)} ${pt(margin)} ${pt(margin)}`,
     color: "#111111",
     background: "#ffffff",
   };
@@ -94,19 +100,32 @@ export function ResumePaper({
       color: colour,
       fontWeight: 700,
       fontSize: pt(t.headingPt),
-      lineHeight: 1.3,
+      lineHeight: 1.25,
       textTransform: t.upperHeadings ? "uppercase" : undefined,
-      marginTop: pt(body * 0.9),
-      marginBottom: pt(3),
+      marginTop: pt(body * 1.1),
+      marginBottom: pt(t.rule ? 4 : 2),
       paddingBottom: t.rule ? pt(2) : undefined,
-      borderBottom: t.rule ? `${pt(0.6)} solid ${colour}` : undefined,
-      ...(t.band && !side ? { background: tint(t.accent), padding: `${pt(2)} ${pt(4)}`, marginTop: pt(body * 1.4), marginBottom: pt(5) } : {}),
+      borderBottom: t.rule ? `${pt(0.7)} solid ${colour}` : undefined,
+      ...(t.band && !side ? { background: tint(t.accent), padding: `${pt(2)} ${pt(5)} ${pt(3)}`, marginTop: pt(body * 1.5), marginBottom: pt(4) } : {}),
     };
   };
-  const meta: CSSProperties = { fontSize: pt(body - 0.5) };
+  const meta: CSSProperties = { color: solid ? undefined : MUTED };
+  const metaMain: CSSProperties = { color: MUTED };
   const c = doc.contact;
   const contactParts = [c.email, c.phone, c.location, ...c.links].filter(Boolean);
-  const contact = contactParts.join(" | ");
+  /** Details separated by bars; a line breaks between them, never inside one or before a bar. */
+  const contactLine = (colour?: string) => (
+    <div style={{ overflow: "hidden", fontSize: pt(body - 0.5), color: colour ?? MUTED, marginTop: pt(2) }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: t.center ? "center" : "flex-start", marginLeft: t.center ? undefined : "-1.2em" }}>
+        {contactParts.map((x, i) => (
+          <span key={i} style={{ display: "inline-flex", maxWidth: "100%", overflowWrap: "anywhere" }}>
+            {t.center && i === 0 ? null : <span aria-hidden style={{ width: "1.2em", flexShrink: 0, textAlign: "center" }}>|</span>}
+            {x}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 
   const groups: { category: string; names: string[] }[] = [];
   for (const s of doc.skills) {
@@ -127,28 +146,31 @@ export function ResumePaper({
       </span>
     );
 
-  /** An entry's title, with its dates right-aligned when the template asks. */
-  const titled = (head: string, when: string, rest?: string) =>
-    t.datesRight && when ? (
-      <>
-        <p style={{ display: "flex", justifyContent: "space-between", gap: pt(6) }}>
-          <span style={{ fontWeight: 700 }}>{head}</span>
-          <span style={{ ...meta, whiteSpace: "nowrap" }}>{when}</span>
-        </p>
-        {rest ? <p style={meta}>{rest}</p> : null}
-      </>
-    ) : (
-      <>
-        <p style={{ fontWeight: 700 }}>{head}</p>
-        {[when, rest].filter(Boolean).length ? <p style={meta}>{[when, rest].filter(Boolean).join(" | ")}</p> : null}
-      </>
-    );
+  const headline: CSSProperties = { fontSize: pt(body + 1.5), lineHeight: 1.35 };
+  /** The gap between entries: none before the first, so every section sits the same distance apart. */
+  const between = (i: number, n: number): CSSProperties => ({ marginTop: i ? pt(n) : undefined });
+
+  /** One line, with `right` against the right margin. */
+  const pair = (left: ReactNode, right: string) => (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: pt(8) }}>
+      <p style={{ minWidth: 0 }}>{left}</p>
+      {right ? <p style={{ ...metaMain, flexShrink: 0, maxWidth: "50%", textAlign: "right", overflowWrap: "anywhere" }}>{right}</p> : null}
+    </div>
+  );
+
+  /** Title and organisation with the dates at the right margin, then the place. */
+  const entry = (head: string, org: string, when: string, place: string) => (
+    <>
+      {pair(<><b>{head}</b>{org ? ` — ${org}` : ""}</>, when)}
+      {place ? <p style={metaMain}>{place}</p> : null}
+    </>
+  );
 
   /** Timeline layout: dates in a left gutter, the entry right of an accent line. */
   const dated = (key: string, when: string, children: ReactNode) => (
-    <div key={key} style={{ display: "grid", gridTemplateColumns: `${pt(25 * MM)} 1fr`, marginBottom: pt(5) }}>
-      <p style={{ ...meta, textAlign: "right", paddingRight: pt(7) }}>{when}</p>
-      <div style={{ borderLeft: `${pt(1.2)} solid ${t.accent}`, paddingLeft: pt(9) }}>{children}</div>
+    <div key={key} style={{ display: "grid", gridTemplateColumns: `${pt(35 * MM)} 1fr` }}>
+      <p style={{ ...metaMain, textAlign: "right", paddingRight: pt(10) }}>{when}</p>
+      <div style={{ borderLeft: `${pt(1.2)} solid ${tint(t.accent, 0.45)}`, paddingLeft: pt(10), paddingBottom: pt(5) }}>{children}</div>
     </div>
   );
 
@@ -166,14 +188,14 @@ export function ResumePaper({
         return doc.experience.length ? (
           <>
             {h}
-            {doc.experience.map((e) => {
-              const head = [e.title, e.company].filter(Boolean).join(" — ") || "Role";
+            {doc.experience.map((e, i) => {
+              const [head, org] = e.title ? [e.title, e.company] : [e.company || "Role", ""];
               const when = dates(e.start_date, e.end_date, e.current);
               if (t.layout === "timeline")
-                return dated(e.id, when, <><p style={{ fontWeight: 700 }}>{head}</p>{e.location ? <p style={meta}>{e.location}</p> : null}<Bullets items={e.bullets} /></>);
+                return dated(e.id, when, <>{entry(head, org, "", e.location)}<Bullets items={e.bullets} /></>);
               return (
-                <div key={e.id} style={{ marginBottom: pt(4) }}>
-                  {t.datesRight ? titled(head, when, e.location) : titled(head, [when, e.location].filter(Boolean).join(" | "))}
+                <div key={e.id} style={between(i, 5)}>
+                  {entry(head, org, when, e.location)}
                   <Bullets items={e.bullets} />
                 </div>
               );
@@ -184,24 +206,15 @@ export function ResumePaper({
         return doc.education.length ? (
           <>
             {h}
-            {doc.education.map((d) => {
+            {doc.education.map((d, i) => {
               const degree = [d.degree, d.field_of_study].filter(Boolean).join(" in ");
               const when = dates(d.start_date, d.end_date);
               const school = degree ? d.institution : "";
               if (t.layout === "timeline")
-                return dated(d.id, when, <><p style={{ fontWeight: 700 }}>{degree || d.institution}</p>{school ? <p style={meta}>{school}</p> : null}<Bullets items={d.details} /></>);
+                return dated(d.id, when, <>{entry(degree || d.institution, "", "", school)}<Bullets items={d.details} /></>);
               return (
-                <div key={d.id} style={{ marginBottom: pt(3) }}>
-                  {side ? (
-                    <>
-                      <p style={{ fontWeight: 700 }}>{degree || d.institution}</p>
-                      {[school, when].filter(Boolean).map((x) => <p key={x} style={meta}>{x}</p>)}
-                    </>
-                  ) : t.datesRight ? (
-                    titled(degree || d.institution, when, school)
-                  ) : (
-                    titled(degree || d.institution, [school, when].filter(Boolean).join(" | "))
-                  )}
+                <div key={d.id} style={between(i, 4)}>
+                  {entry(degree || d.institution, "", when, school)}
                   <Bullets items={d.details} />
                 </div>
               );
@@ -242,13 +255,13 @@ export function ResumePaper({
                       <p style={{ marginBottom: pt(3) }}>{g.names.join(", ")}</p>
                     ) : (
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)" }}>
-                        {g.names.map((n) => <p key={n}>• {n}</p>)}
+                        {g.names.map((n) => <Bullets key={n} items={[n]} />)}
                       </div>
                     )}
                   </>
                 ) : (
-                  <p>
-                    {g.category ? `${g.category}: ` : ""}
+                  <p style={{ paddingLeft: pt(10), textIndent: pt(-10), marginTop: pt(1) }}>
+                    {g.category ? <b>{g.category}: </b> : null}
                     {g.names.join(", ")}
                   </p>
                 )}
@@ -260,10 +273,9 @@ export function ResumePaper({
         return doc.projects.length ? (
           <>
             {h}
-            {doc.projects.map((p) => (
-              <div key={p.id} style={{ marginBottom: pt(3) }}>
-                <p style={{ fontWeight: 700 }}>{p.name || "Project"}</p>
-                {p.technologies.length ? <p style={meta}>{p.technologies.join(", ")}</p> : null}
+            {doc.projects.map((p, i) => (
+              <div key={p.id} style={between(i, 4)}>
+                {pair(<><b>{p.name || "Project"}</b>{p.technologies.length ? <> | <span style={metaMain}>{p.technologies.join(", ")}</span></> : null}</>, p.url)}
                 {p.description ? <p>{p.description}</p> : null}
                 <Bullets items={p.bullets} />
               </div>
@@ -281,7 +293,7 @@ export function ResumePaper({
                   {[x.issuer, x.date].filter(Boolean).map((v) => <p key={v} style={meta}>{v}</p>)}
                 </div>
               ) : (
-                <p key={x.id}>{[x.name, x.issuer, x.date].filter(Boolean).join(" — ")}</p>
+                <p key={x.id}><b>{x.name}</b>{[x.issuer, x.date].filter(Boolean).map((v) => ` — ${v}`).join("")}</p>
               ),
             )}
           </>
@@ -298,15 +310,15 @@ export function ResumePaper({
 
   const header = (): ReactNode => {
     const align = t.center ? "center" : "left";
-    const name = c.full_name ? <p style={{ fontWeight: 700, fontSize: pt(t.namePt), lineHeight: 1.2, textAlign: align }}>{c.full_name}</p> : null;
-    const title = c.headline ? <p style={{ fontWeight: 700, textAlign: align }}>{c.headline}</p> : null;
-    const line = contact ? <p style={{ marginBottom: pt(4), textAlign: align, overflowWrap: "anywhere" }}>{contact}</p> : null;
+    const name = c.full_name ? <p style={{ fontWeight: 700, fontSize: pt(t.namePt), lineHeight: 1.15, textAlign: align }}>{c.full_name}</p> : null;
+    const title = c.headline ? <p style={{ ...headline, color: t.header === "banner" ? undefined : t.accent, textAlign: align }}>{c.headline}</p> : null;
+    const line = contactParts.length ? contactLine() : null;
     if (t.header === "banner" && (name || line))
       return (
-        <div style={{ background: t.accent, color: "#ffffff", padding: `${pt(10)} ${pt(12)}`, marginBottom: pt(4) }}>
+        <div style={{ background: t.accent, color: "#ffffff", margin: `${pt(-top)} ${pt(-margin)} ${pt(4)}`, padding: `${pt(top)} ${pt(margin)} ${pt(14)}` }}>
           {name}
           {title}
-          {contact ? <p style={{ textAlign: align, overflowWrap: "anywhere" }}>{contact}</p> : null}
+          {contactParts.length ? contactLine("#ffffff") : null}
         </div>
       );
     if (t.header === "split" && name)
@@ -348,6 +360,7 @@ export function ResumePaper({
         {name}
         {title}
         {line}
+        <div style={{ height: pt(3) }} />
       </>
     );
   };
@@ -367,16 +380,17 @@ export function ResumePaper({
         {t.header === "stripe" ? <div aria-hidden style={{ position: "absolute", inset: "0 auto 0 0", width: pt(5 * MM), background: t.accent }} /> : null}
         {sidebar ? (
           <>
-            <div aria-hidden style={{ position: "absolute", inset: "0 auto 0 0", width: pt(margin + sideWidthPt + 7 * MM * 0.45), background: solid ? t.accent : tint(t.accent, 0.1) }} />
-            <div style={{ position: "relative", display: "grid", gridTemplateColumns: `${pt(sideWidthPt)} 1fr`, columnGap: pt(7 * MM) }}>
+            <div aria-hidden style={{ position: "absolute", inset: "0 auto 0 0", width: pt(margin + sideWidthPt + gap * 0.4), background: solid ? t.accent : tint(t.accent, 0.1) }} />
+            <div style={{ position: "relative", display: "grid", gridTemplateColumns: `${pt(sideWidthPt)} 1fr`, columnGap: pt(gap) }}>
               <div style={{ color: solid ? "#ffffff" : "#111111", minWidth: 0, overflowWrap: "anywhere" }}>
                 {t.photo ? <div style={{ display: "flex", justifyContent: "center", marginBottom: pt(6) }}>{photo(26)}</div> : null}
-                {c.full_name ? <p style={{ fontWeight: 700, fontSize: pt(t.namePt), lineHeight: 1.2 }}>{c.full_name}</p> : null}
-                {c.headline ? <p style={{ fontWeight: 700 }}>{c.headline}</p> : null}
-                <div style={{ ...meta, marginTop: pt(4) }}>{contactParts.map((x) => <p key={x}>{x}</p>)}</div>
+                {c.full_name ? <p style={{ fontWeight: 700, fontSize: pt(t.namePt), lineHeight: 1.15 }}>{c.full_name}</p> : null}
+                {c.headline ? <p style={{ ...headline, color: solid ? undefined : t.accent }}>{c.headline}</p> : null}
+                <div style={{ ...meta, marginTop: pt(6) }}>{contactParts.map((x) => <p key={x}>{x}</p>)}</div>
                 {sideKeys.map((key) => <Fragment key={key}>{section(key, true)}</Fragment>)}
               </div>
-              <div style={{ minWidth: 0 }}>
+              {/* The PDF drops the space above a heading that starts a column. */}
+              <div style={{ minWidth: 0, marginTop: pt(-body * 1.1) }}>
                 {mainKeys.map((key) => <Fragment key={key}>{section(key, false)}</Fragment>)}
                 {others}
               </div>
@@ -392,4 +406,4 @@ export function ResumePaper({
       </div>
     </div>
   );
-}
+});

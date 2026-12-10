@@ -155,15 +155,20 @@ export const SKILL_PRESETS: Record<string, string[]> = {
 
 /** A fictional resume for template previews and the landing page. */
 export const SAMPLE_RESUME: ResumeDoc = {
-  contact: { full_name: "Aarav Mehta", headline: "", email: "aarav.mehta@example.com", phone: "+91 98765 43210", location: "Pune, India", links: ["linkedin.com/in/aarav-example"] },
-  summary: "Backend engineer with 6+ years of experience, currently at Northwind Retail. Skilled in Python, PostgreSQL, AWS and Docker. Holds a B.Tech in Computer Science.",
+  contact: { full_name: "Aarav Mehta", headline: "Senior Backend Engineer", email: "aarav.mehta@example.com", phone: "+91 98765 43210", location: "Pune, India", links: ["linkedin.com/in/aarav-example"] },
+  summary: "Backend engineer with 6+ years building payment and retail systems in Python and Go. Led a four-person team that moved order processing to events and cut checkout errors by 38%.",
   experience: [
-    { id: "s-e1", title: "Senior Backend Engineer", company: "Northwind Retail", location: "Pune", start_date: "Mar 2022", end_date: "", current: true, bullets: ["Led the move of order processing to an event-driven service, cutting checkout errors by 38%.", "Built a PostgreSQL reporting layer used by 120 store managers every day.", "Mentored 4 engineers through code reviews and weekly pairing."] },
-    { id: "s-e2", title: "Software Engineer", company: "Contoso Labs", location: "Bengaluru", start_date: "Jul 2019", end_date: "Feb 2022", current: false, bullets: ["Designed REST APIs serving 2M requests a day with 99.95% uptime.", "Automated deployments with Docker and GitHub Actions, saving 6 hours a week."] },
+    { id: "s-e1", title: "Senior Backend Engineer", company: "Northwind Retail", location: "Pune, India", start_date: "Mar 2022", end_date: "", current: true, bullets: ["Led the move of order processing to an event-driven service, cutting checkout errors by 38%.", "Built a PostgreSQL reporting layer used by 120 store managers every day, replacing a four-hour nightly export.", "Mentored 4 engineers through code reviews and weekly pairing; two were promoted within a year."] },
+    { id: "s-e2", title: "Software Engineer", company: "Contoso Labs", location: "Bengaluru, India", start_date: "Jul 2019", end_date: "Feb 2022", current: false, bullets: ["Designed REST APIs serving 2M requests a day with 99.95% uptime.", "Automated deployments with Docker and GitHub Actions, saving 6 hours a week.", "Cut product search latency from 900 ms to 210 ms by adding Redis caching."] },
   ],
-  education: [{ id: "s-d1", institution: "University of Pune", degree: "B.Tech", field_of_study: "Computer Science", start_date: "2015", end_date: "2019", details: [] }],
-  skills: ["Python", "PostgreSQL", "AWS", "Docker", "REST APIs", "Kafka", "Git", "Unit testing"].map((name, i) => ({ id: `s-s${i}`, name, category: "" })),
-  projects: [],
+  education: [{ id: "s-d1", institution: "University of Pune", degree: "B.Tech", field_of_study: "Computer Science", start_date: "2015", end_date: "2019", details: ["CGPA 8.9/10; Dean's list in 3 of 4 years."] }],
+  skills: Object.entries({ Languages: ["Python", "Go", "SQL", "TypeScript"], Frameworks: ["FastAPI", "Django", "React"], "Cloud and data": ["AWS", "Docker", "Kubernetes", "PostgreSQL", "Kafka", "Redis"] }).flatMap(([category, names]) =>
+    names.map((name) => ({ id: `s-s-${name}`, name, category })),
+  ),
+  projects: [
+    { id: "s-p1", name: "Ledgerly", url: "github.com/aarav-example/ledgerly", description: "", technologies: ["Go", "PostgreSQL", "gRPC"], bullets: ["Open-source double-entry ledger with 1,400 GitHub stars, used by three fintech startups."] },
+    { id: "s-p2", name: "Transit Pune", url: "", description: "", technologies: ["React", "FastAPI"], bullets: ["Live bus arrival map for 380 routes with 9,000 monthly users."] },
+  ],
   certifications: [{ id: "s-c1", name: "AWS Certified Developer – Associate", issuer: "Amazon Web Services", date: "2023" }],
   other: [],
   section_order: [],

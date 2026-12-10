@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { SAMPLE_RESUME } from "@/lib/resumeHelpers";
+import { SAMPLE_RESUME } from "@/test/sampleResume";
 import { mockApi, renderApp, SESSION } from "@/test/utils";
 
 const MASTER = "11111111-1111-4111-8111-111111111111";

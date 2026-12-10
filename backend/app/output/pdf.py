@@ -9,11 +9,12 @@ empty boxes.
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, quoteattr
 
 from PIL import Image as PILImage
 from PIL import ImageDraw, ImageOps
@@ -95,6 +96,44 @@ def tint(hex_colour: str, amount: float = 0.12) -> Color:
     return Color(*(1 - amount * (1 - v) for v in (c.red, c.green, c.blue)))
 
 
+MUTED = "#4b5563"  # dates, places and other secondary text; 7:1 on white
+
+
+def _href(text: str) -> str | None:
+    """Where a contact detail or project link goes when clicked, or None for plain text."""
+    if re.fullmatch(r"[^\s@/]+@[^\s@/]+\.[^\s@/]+", text):
+        return f"mailto:{text}"
+    if re.match(r"https?://\S+$", text, re.I):
+        return text
+    # "linkedin.com/in/name": a host with a dot, then an optional path.
+    if re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?", text, re.I):
+        return f"https://{text}"
+    return None
+
+
+def _linked(text: str, safe: Callable[[str], str]) -> str:
+    href, shown = _href(text), escape(safe(text))
+    return f"<link href={quoteattr(href)}>{shown}</link>" if href else shown
+
+
+def _contact_line(
+    parts: list[str], style: ParagraphStyle, width: float, safe: Callable[[str], str]
+) -> Paragraph:
+    """Contact details separated by bars, broken between details: never inside one, and never
+    leaving a bar at the end of a line."""
+    bar = "  |  "
+    lines: list[list[str]] = []
+    for part in parts:
+        joined = bar.join([*lines[-1], part]) if lines else part
+        if lines and stringWidth(safe(joined), style.fontName, style.fontSize) <= width:
+            lines[-1].append(part)
+        else:
+            lines.append([part])
+    return Paragraph(
+        "<br/>".join("&nbsp; | &nbsp;".join(_linked(p, safe) for p in ln) for ln in lines), style
+    )
+
+
 def _dates(start: str, end: str, current: bool = False) -> str:
     end_text = "Present" if current else end
     return " – ".join(p for p in (start, end_text) if p)
@@ -124,10 +163,13 @@ class _Styles:
     meta: ParagraphStyle
     meta_right: ParagraphStyle
     bullet: ParagraphStyle
+    skill: ParagraphStyle
     rule: Color
 
 
-def _styles(t: Template, prefix: str, text: Color, heading_colour: Color, band: bool) -> _Styles:
+def _styles(
+    t: Template, prefix: str, text: Color, heading_colour: Color, muted: Color, band: bool
+) -> _Styles:
     base = ParagraphStyle(
         f"{prefix}body",
         fontName=t.font,
@@ -143,38 +185,60 @@ def _styles(t: Template, prefix: str, text: Color, heading_colour: Color, band: 
             parent=base,
             fontName=t.font_bold,
             fontSize=t.name_size,
-            leading=t.name_size * 1.2,
+            leading=t.name_size * 1.15,
             alignment=align,
         ),
         headline=ParagraphStyle(
-            f"{prefix}headline", parent=base, fontName=t.font_bold, spaceBefore=1, alignment=align
+            f"{prefix}headline",
+            parent=base,
+            fontSize=t.body_size + 1.5,
+            leading=(t.body_size + 1.5) * 1.35,
+            textColor=heading_colour,
+            alignment=align,
         ),
-        contact=ParagraphStyle(f"{prefix}contact", parent=base, spaceAfter=4, alignment=align),
+        contact=ParagraphStyle(
+            f"{prefix}contact",
+            parent=base,
+            fontSize=t.body_size - 0.5,
+            textColor=muted,
+            spaceBefore=2,
+            alignment=align,
+        ),
         heading=ParagraphStyle(
             f"{prefix}heading",
             parent=base,
             fontName=t.font_bold,
             fontSize=t.heading_size,
-            leading=t.heading_size * 1.3,
+            leading=t.heading_size * 1.25,
             textColor=heading_colour,
-            spaceBefore=t.body_size * (1.4 if band else 0.9),
-            spaceAfter=5 if band else 2,
+            spaceBefore=t.body_size * (1.5 if band else 1.1),
+            spaceAfter=6 if band else 2,
             backColor=tint(t.accent) if band else None,
-            borderPadding=(2, 4, 2, 4) if band else 0,
+            borderPadding=(2, 5, 3, 5) if band else 0,
+            leftIndent=5 if band else 0,
+            rightIndent=5 if band else 0,
             keepWithNext=1,  # never the last line of a page
         ),
         entry=ParagraphStyle(f"{prefix}entry", parent=base, fontName=t.font_bold, keepWithNext=1),
-        meta=ParagraphStyle(f"{prefix}meta", parent=base, fontSize=t.body_size - 0.5),
+        meta=ParagraphStyle(f"{prefix}meta", parent=base, textColor=muted),
+        # The body's size, so dates share the title's baseline.
         meta_right=ParagraphStyle(
-            f"{prefix}metar", parent=base, fontSize=t.body_size - 0.5, alignment=TA_RIGHT
+            f"{prefix}metar", parent=base, textColor=muted, alignment=TA_RIGHT
         ),
+        # reportlab starts the text 0.6 em after the bullet; a smaller indent than that plus
+        # the bullet's width would push the first line right of the lines below it.
         bullet=ParagraphStyle(
             f"{prefix}bullet",
             parent=base,
-            leftIndent=10,
-            bulletIndent=0,
-            spaceBefore=1,
+            leftIndent=t.body_size * 1.2,
+            bulletIndent=1,
+            spaceBefore=1.5,
             bulletFontName=t.font,
+            bulletFontSize=t.body_size,
+        ),
+        # Wrapped skills hang under their group, so each group's name stands out.
+        skill=ParagraphStyle(
+            f"{prefix}skill", parent=base, leftIndent=10, firstLineIndent=-10, spaceBefore=1
         ),
         rule=heading_colour,
     )
@@ -187,6 +251,11 @@ _PLAIN_TABLE = [
     ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ("VALIGN", (0, 0), (-1, -1), "TOP"),
 ]
+
+
+def _trim(section: list[Flowable]) -> list[Flowable]:
+    """Without the gap after the last entry, so every section is the same distance apart."""
+    return section[:-1] if isinstance(section[-1], Spacer) else section
 
 
 def _glue(section: list[Flowable]) -> list[Flowable]:
@@ -219,29 +288,37 @@ def _render(
         return Paragraph(escape(_safe(text)), style)
 
     def _lines(parts: list[str], style: ParagraphStyle) -> Paragraph:
-        return Paragraph("<br/>".join(escape(_safe(p)) for p in parts), style)
+        return Paragraph("<br/>".join(_linked(p, _safe) for p in parts), style)
+
+    def _bold(text: str) -> str:
+        return f'<font name="{t.font_bold}">{escape(_safe(text))}</font>'
 
     accent = HexColor(t.accent)
     black = HexColor("#111111")
     margin = t.margin_mm * mm
+    top = min(margin, 15 * mm)  # wide side margins, without an empty band at the top
     full_w = A4[0] - 2 * margin
     sidebar = t.layout == "sidebar"
     side_w = full_w * 0.32 if sidebar else 0.0
-    gap = 7 * mm if sidebar else 0.0
-    # SimpleDocTemplate frames pad 6 pt on each side; the sidebar frames are built with none.
-    main_w = full_w - side_w - gap - (0 if sidebar else 12)
-    main = _styles(t, "m", black, accent, t.heading_band)
+    gap = 10 * mm if sidebar else 0.0
+    main_w = full_w - side_w - gap
+    main = _styles(t, "m", black, accent, HexColor(MUTED), t.heading_band)
     on_solid = sidebar and t.sidebar_fill == "solid"
-    side = _styles(t, "s", white if on_solid else black, white if on_solid else accent, False)
+    side = _styles(
+        t,
+        "s",
+        white if on_solid else black,
+        white if on_solid else accent,
+        white if on_solid else HexColor(MUTED),
+        False,
+    )
     if t.header == "banner":
         main.name.textColor = main.headline.textColor = main.contact.textColor = white
-        main.contact.spaceAfter = 0
     image = Image(circle_photo(photo), 26 * mm, 26 * mm, mask="auto") if t.photo and photo else None
 
     contact_parts = [
         p for p in (c.contact.email, c.contact.phone, c.contact.location, *c.contact.links) if p
     ]
-    contact = " | ".join(contact_parts)
 
     def table(rows: list[list[Any]], widths: list[float], extra: list[Any] | None = None) -> Table:
         tbl = Table(rows, colWidths=widths)
@@ -249,27 +326,27 @@ def _render(
         return tbl
 
     # ---- header -------------------------------------------------------------------------
+    banner_h = 0.0  # how far down page one the banner's colour reaches
+
     def header() -> list[Flowable]:
+        nonlocal banner_h
         s = main
+        beside = {"monogram": 21 * mm}.get(t.header, 32 * mm if image is not None else 0.0)
         name = _p(c.contact.full_name, s.name) if c.contact.full_name else None
         title = _p(c.contact.headline, s.headline) if c.contact.headline else None
-        line = _p(contact, s.contact) if contact else None
+        line = (
+            _contact_line(contact_parts, s.contact, main_w - beside, _safe)
+            if contact_parts
+            else None
+        )
         block = [f for f in (name, title, line) if f]
         if not block:
             return []
         if t.header == "banner":
-            band = table(
-                [[block]],
-                [main_w],
-                [
-                    ("BACKGROUND", (0, 0), (-1, -1), accent),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 12),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-                    ("TOPPADDING", (0, 0), (-1, -1), 10),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
-                ],
-            )
-            return [band, Spacer(1, 4)]
+            # `paint` draws the colour edge to edge behind this block, before the text.
+            band = table([[block]], [main_w])
+            banner_h = top + band.wrap(main_w, A4[1])[1] + 14
+            return [band, Spacer(1, 18)]
         if t.header == "split" and name:
             right = _lines(contact_parts, s.meta_right) if contact_parts else ""
             left = [f for f in (name, title) if f]
@@ -313,13 +390,15 @@ def _render(
                 ),
                 Spacer(1, 6),
             ]
-        return block
+        return [*block, Spacer(1, 3)]
 
     # ---- sections -----------------------------------------------------------------------
     def heading(text: str, s: _Styles) -> list[Flowable]:
         out: list[Flowable] = [_p(text.upper() if t.upper_headings else text, s.heading)]
         if t.heading_rule:
-            rule = HRFlowable(width="100%", thickness=0.6, color=s.rule, spaceAfter=3)
+            rule = HRFlowable(
+                width="100%", thickness=0.7, color=s.rule, spaceBefore=0, spaceAfter=4
+            )
             rule.keepWithNext = 1
             out.append(rule)
         return out
@@ -327,19 +406,28 @@ def _render(
     def bullets(lines: list[str], s: _Styles) -> list[Flowable]:
         return [Paragraph(escape(_safe(b)), s.bullet, bulletText="•") for b in lines]
 
-    def titled(head: str, when: str, s: _Styles, width: float) -> list[Flowable]:
-        """An entry's title line, with its dates right-aligned when the template asks."""
-        if t.dates_right and when:
-            return [
-                table([[_p(head, s.entry), _p(when, s.meta_right)]], [width * 0.7, width * 0.3])
-            ]
-        return [_p(head, s.entry)] + ([_p(when, s.meta)] if when else [])
+    def pair(left: str, right: str, s: _Styles, width: float) -> Flowable:
+        """One line: `left` (markup), and `right` against the right margin."""
+        if not right:
+            return Paragraph(left, s.base)
+        right_w = min(stringWidth(_safe(right), t.font, t.body_size) + 2, width * 0.5)
+        return table(
+            [[Paragraph(left, s.base), Paragraph(_linked(right, _safe), s.meta_right)]],
+            [width - right_w - 8, right_w + 8],
+        )
+
+    def entry(
+        title: str, org: str, when: str, place: str, s: _Styles, width: float
+    ) -> list[Flowable]:
+        """Title and organisation with the dates at the right margin, then the place."""
+        head = " — ".join([_bold(title)] + ([escape(_safe(org))] if org else []))
+        return [pair(head, when, s, width)] + ([_p(place, s.meta)] if place else [])
 
     def dated(
         when: str, head: list[Flowable], body: list[Flowable], s: _Styles, width: float
     ) -> list[Flowable]:
         """Timeline layout: dates in a left gutter, the entry right of an accent line."""
-        gutter = 25 * mm
+        gutter = 35 * mm  # one line for "Mar 2022 – Present"
         cell = [_p(when, s.meta_right)] if when else []
         # The title row also holds the first line below it, so a date that wraps to two lines
         # leaves no gap; every later line is its own row, since one row can't break across pages.
@@ -350,9 +438,9 @@ def _render(
                 rows,
                 [gutter, width - gutter],
                 [
-                    ("LINEBEFORE", (1, 0), (1, -1), 1.2, accent),
-                    ("LEFTPADDING", (1, 0), (1, -1), 9),
-                    ("RIGHTPADDING", (0, 0), (0, -1), 7),
+                    ("LINEBEFORE", (1, 0), (1, -1), 1.2, tint(t.accent, 0.45)),
+                    ("LEFTPADDING", (1, 0), (1, -1), 10),
+                    ("RIGHTPADDING", (0, 0), (0, -1), 10),
                     ("BOTTOMPADDING", (0, -1), (-1, -1), 5),
                 ],
             )
@@ -366,21 +454,16 @@ def _render(
             return []
         out = heading(HEADINGS["experience"], s)
         for e in c.experience:
-            head = " — ".join(p for p in (e.title, e.company) if p) or "Role"
+            title, org = (e.title, e.company) if e.title else (e.company or "Role", "")
             when = _dates(e.start_date, e.end_date, e.current)
             if t.layout == "timeline":
-                top = [_p(head, s.entry)] + ([_p(e.location, s.meta)] if e.location else [])
+                top = entry(title, org, "", e.location, s, width)
                 out += dated(when, top, bullets(e.bullets, s), s, width)
                 continue
-            if t.dates_right:
-                block = titled(head, when, s, width) + (
-                    [_p(e.location, s.meta)] if e.location else []
-                )
-            else:
-                block = titled(head, " | ".join(p for p in (when, e.location) if p), s, width)
+            block = entry(title, org, when, e.location, s, width)
             out.append(KeepTogether(block + bullets(e.bullets, s)[:1]))
-            out += bullets(e.bullets, s)[1:] + [Spacer(1, 4)]
-        return out
+            out += bullets(e.bullets, s)[1:] + [Spacer(1, 5)]
+        return _trim(out)
 
     def education(s: _Styles, width: float) -> list[Flowable]:
         if not c.education:
@@ -391,23 +474,13 @@ def _render(
             when = _dates(d.start_date, d.end_date)
             school = d.institution if degree else ""
             if t.layout == "timeline":
-                top = [_p(degree or d.institution, s.entry)] + (
-                    [_p(school, s.meta)] if school else []
-                )
+                top = entry(degree or d.institution, "", "", school, s, width)
                 out += dated(when, top, bullets(d.details, s), s, width)
                 continue
-            if sidebar and s is side:  # narrow column: one fact per line
-                out += [_p(degree or d.institution, s.entry)]
-                out += [_p(x, s.meta) for x in (school, when) if x]
-            elif t.dates_right:
-                out += titled(degree or d.institution, when, s, width)
-                out += [_p(school, s.meta)] if school else []
-            else:
-                out += titled(
-                    degree or d.institution, " | ".join(p for p in (school, when) if p), s, width
-                )
-            out += bullets(d.details, s) + [Spacer(1, 3)]
-        return out
+            block = entry(degree or d.institution, "", when, school, s, width)
+            out.append(KeepTogether(block + bullets(d.details, s)))
+            out.append(Spacer(1, 4))
+        return _trim(out)
 
     def skills(s: _Styles, width: float) -> list[Flowable]:
         if not c.skills:
@@ -456,7 +529,8 @@ def _render(
                 ]
                 out.append(table(rows, [width / 3] * 3, [("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
             else:
-                out.append(_p((f"{category}: " if category else "") + ", ".join(names), s.base))
+                label = _bold(f"{category}: ") if category else ""
+                out.append(Paragraph(label + escape(_safe(", ".join(names))), s.skill))
         return out
 
     def projects(s: _Styles, width: float) -> list[Flowable]:
@@ -464,14 +538,16 @@ def _render(
             return []
         out = heading(HEADINGS["projects"], s)
         for p in c.projects:
-            block: list[Flowable] = [_p(p.name or "Project", s.entry)]
+            head = _bold(p.name or "Project")
             if p.technologies:
-                block.append(_p(", ".join(p.technologies), s.meta))
+                tech = escape(_safe(", ".join(p.technologies)))
+                head += f' | <font color="{MUTED}">{tech}</font>'
+            block: list[Flowable] = [pair(head, p.url, s, width)]
             if p.description:
                 block.append(_p(p.description, s.base))
             out.append(KeepTogether(block + bullets(p.bullets, s)[:1]))
-            out += bullets(p.bullets, s)[1:] + [Spacer(1, 3)]
-        return out
+            out += bullets(p.bullets, s)[1:] + [Spacer(1, 4)]
+        return _trim(out)
 
     def certifications(s: _Styles, width: float) -> list[Flowable]:
         if not c.certifications:
@@ -481,7 +557,9 @@ def _render(
             if sidebar and s is side:
                 out += [_p(x.name, s.entry)] + [_p(v, s.meta) for v in (x.issuer, x.date) if v]
             else:
-                out.append(_p(" — ".join(v for v in (x.name, x.issuer, x.date) if v), s.base))
+                # One line: a year on its own would be lost when the PDF is imported again.
+                rest = "".join(f" — {escape(_safe(v))}" for v in (x.issuer, x.date) if v)
+                out.append(Paragraph(_bold(x.name) + rest, s.base))
         return out
 
     builders: dict[str, Callable[[_Styles, float], list[Flowable]]] = {
@@ -502,10 +580,10 @@ def _render(
             side_story.append(_p(c.contact.full_name, side.name))
         if c.contact.headline:
             side_story.append(_p(c.contact.headline, side.headline))
-        side_story += [Spacer(1, 4)] + [_p(x, side.meta) for x in contact_parts]
+        side_story += [Spacer(1, 6)] + [_lines([x], side.meta) for x in contact_parts]
     else:
         main_story += header()
-    height = A4[1] - 2 * margin
+    height = A4[1] - top - margin
     order = arrange(t.order, section_order(c, t.kind))
     side_keys = [k for k in order if sidebar and k in SIDEBAR_SECTIONS]
 
@@ -537,40 +615,36 @@ def _render(
         "creator": "CorCareer AI",
     }
 
-    def paint(canvas: Canvas, _doc: BaseDocTemplate) -> None:
+    def paint(canvas: Canvas, doc: BaseDocTemplate) -> None:
         if t.header == "stripe":
             canvas.setFillColor(accent)
             canvas.rect(0, 0, 5 * mm, A4[1], stroke=0, fill=1)
+        if banner_h and doc.page == 1:
+            canvas.setFillColor(accent)
+            canvas.rect(0, A4[1] - banner_h, A4[0], banner_h, stroke=0, fill=1)
         if sidebar:
             canvas.setFillColor(accent if on_solid else tint(t.accent, 0.1))
-            canvas.rect(0, 0, margin + side_w + gap * 0.45, A4[1], stroke=0, fill=1)
+            canvas.rect(0, 0, margin + side_w + gap * 0.4, A4[1], stroke=0, fill=1)
 
+    doc = BaseDocTemplate(
+        out,
+        pagesize=A4,
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=top,
+        bottomMargin=margin,
+        **meta_kw,
+    )
     if not sidebar:
-        doc = SimpleDocTemplate(
-            out,
-            pagesize=A4,
-            leftMargin=margin,
-            rightMargin=margin,
-            topMargin=margin,
-            bottomMargin=margin,
-            **meta_kw,
-        )
-        doc.build(main_story or [_p(" ", main.base)], onFirstPage=paint, onLaterPages=paint)
+        page = Frame(margin, margin, main_w, height, 0, 0, 0, 0, id="main")
+        doc.addPageTemplates([PageTemplate("page", frames=[page], onPage=paint)])
+        doc.build(main_story or [_p(" ", main.base)])
         return out.getvalue()
 
     # Sidebar: page one has the sidebar frame (filled and read first), then the main frame;
     # later pages continue the main column only. Sections that don't fit the sidebar moved to
     # the main column above.
     main_x = margin + side_w + gap
-    doc = BaseDocTemplate(
-        out,
-        pagesize=A4,
-        leftMargin=margin,
-        rightMargin=margin,
-        topMargin=margin,
-        bottomMargin=margin,
-        **meta_kw,
-    )
     doc.addPageTemplates(
         [
             PageTemplate(
@@ -643,11 +717,11 @@ def render_letter(
     story: list[Flowable] = []
     if contact.full_name:
         story.append(_p(contact.full_name, name_style))
-    line = " | ".join(
-        p for p in (contact.email, contact.phone, contact.location, *contact.links) if p
-    )
-    if line:
-        story.append(_p(line, small))
+    parts = [p for p in (contact.email, contact.phone, contact.location, *contact.links) if p]
+    if parts:
+        # SimpleDocTemplate pads its frame by 6 pt on each side.
+        width = A4[0] - 2 * (t.margin_mm + 4) * mm - 12
+        story.append(_contact_line(parts, small, width, _safe))
     if t.heading_rule:
         story.append(HRFlowable(width="100%", thickness=0.6, color=accent, spaceBefore=6))
     story.append(Spacer(1, 14))

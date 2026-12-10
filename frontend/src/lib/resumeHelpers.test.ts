@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyResume, type ResumeDoc } from "@/services/resumeService";
-import { bulletTips, completeness, draftSummary, isSectionEmpty, resumeChecklist, SAMPLE_RESUME } from "./resumeHelpers";
+import { SAMPLE_RESUME } from "@/test/sampleResume";
+import { bulletTips, completeness, draftSummary, isSectionEmpty, resumeChecklist } from "./resumeHelpers";
 
 const NOW = new Date("2026-10-14T00:00:00Z");
 
