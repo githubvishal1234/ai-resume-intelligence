@@ -1,0 +1,81 @@
+# Production stack on one Linux server: SQL Server Express, the API, the web container and
+# Caddy, which gets HTTPS certificates automatically. Step-by-step: docs/DEPLOY_GUIDE.md.
+#
+#   cd deploy
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Secrets live in deploy/.env (app settings) and deploy/.env.db (the SQL Server admin
+# password). Both are git-ignored; copy them from the .example files.
+name: corcareer
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    env_file: .env.db
+    environment:
+      ACCEPT_EULA: "Y"
+      # Express is free for production use (up to 10 GB per database). Developer is not.
+      MSSQL_PID: Express
+    volumes:
+      - mssqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # No ports published: only the API reaches the database, on the private network.
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: production
+      SESSION_COOKIE_SECURE: "true"
+      STORAGE_LOCAL_ROOT: /app/var/storage
+      # Trust X-Forwarded-For only from this private network (Caddy and the web container),
+      # so rate limits see each visitor's own address.
+      FORWARDED_ALLOW_IPS: 172.28.0.0/24
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - storage:/app/var/storage
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: ../frontend
+    restart: unless-stopped
+    depends_on: [api]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      # Only the domain: Caddy needs none of the app's secrets.
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  mssqldata:
+  storage:
+  caddy_data:
+  caddy_config:

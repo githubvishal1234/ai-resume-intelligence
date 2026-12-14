@@ -8,7 +8,8 @@ change is checked against the master.
 - **Phase status:** [`PHASES.md`](PHASES.md)
 - **Architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - **Security notes:** [`docs/SECURITY.md`](docs/SECURITY.md)
-- **Deployment, backups and monitoring:** [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+- **Deploy to a server, step by step:** [`docs/DEPLOY_GUIDE.md`](docs/DEPLOY_GUIDE.md)
+- **Deployment reference (settings, releases, monitoring):** [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 - **Design system:** [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)
 
 ## Stack

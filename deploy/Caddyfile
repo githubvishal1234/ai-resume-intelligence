@@ -1,0 +1,7 @@
+# Caddy gets and renews the HTTPS certificate for DOMAIN (set in deploy/.env) by itself,
+# once the domain's DNS points at this server and ports 80 and 443 are open.
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	reverse_proxy web:8080
+}
