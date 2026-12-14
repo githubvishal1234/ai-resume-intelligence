@@ -1,7 +1,9 @@
 # Deployment contract
 
 Hosting is still a company decision (D-06). This document is the contract any host must meet,
-whatever it is: what runs, what it needs, how to release, and how to recover.
+whatever it is: what runs, what it needs, how to release, and how to recover. For a ready-made
+path on one Linux server (Docker Compose, SQL Server Express, automatic HTTPS), follow
+[DEPLOY_GUIDE.md](DEPLOY_GUIDE.md) and the files in `deploy/`.
 
 ## What runs
 

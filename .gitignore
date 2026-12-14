@@ -18,3 +18,7 @@ build/
 # Playwright output
 frontend/playwright-report/
 frontend/test-results/
+
+# Deployment secrets (deploy/.env, deploy/.env.db); the *.example files are tracked
+.env.*
+!.env*.example
