@@ -526,6 +526,17 @@ function ApplicantView({ applicant: a, onChanged }: { applicant: Applicant; onCh
   const saveInterview = useMutation({ mutationFn: (v: Parameters<typeof recruiterService.updateApplicant>[1]) => recruiterService.updateApplicant(a.id, v), onSuccess: onChanged });
   const record = useMutation({ mutationFn: () => recruiterService.recordConsent(a.id, consent.note), onSuccess: onChanged });
   const forward = useMutation({ mutationFn: () => recruiterService.forward(a.id), onSuccess: onChanged });
+  const navigate = useNavigate();
+  const query = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => recruiterService.deleteApplicant(a.id),
+    onSuccess: () => {
+      navigate(`/recruiter/jobs/${a.job_id}`, { replace: true });
+      // Stale, not refetched: this page is still mounted for a moment, and its candidate is gone.
+      void query.invalidateQueries({ queryKey: ["recruiter"], refetchType: "none" });
+    },
+  });
   const subscores = ((a.match.subscores ?? []) as Sub[]).filter((s) => s.score != null);
   const client = a.client_name;
   return (
@@ -535,12 +546,29 @@ function ApplicantView({ applicant: a, onChanged }: { applicant: Applicant; onCh
         back={{ to: `/recruiter/jobs/${a.job_id}`, label: a.job_title }}
         description={[a.email, a.phone, a.source === "pool" ? "from your talent pool" : `applied ${formatDate(a.created_at)}`].filter(Boolean).join(" · ")}
         actions={
-          <a href={recruiterService.resumeUrl(a.id)} className={buttonClasses("secondary", "sm")}>
-            <Download className="size-4" aria-hidden /> Resume ({a.file_name})
-          </a>
+          <>
+            <a href={recruiterService.resumeUrl(a.id)} className={buttonClasses("secondary", "sm")}>
+              <Download className="size-4" aria-hidden /> Resume ({a.file_name})
+            </a>
+            <Button variant="ghost" size="sm" icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setConfirming(true)}>Remove</Button>
+          </>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+      {confirming ? (
+        <div className="mb-4">
+          <DeleteConfirm
+            title={`Remove ${a.name} from this requirement?`}
+            body={`Deletes them from this pipeline, with your notes, contact history and the resume copy${a.forwarded_at ? `, and ${client ?? "the client"} no longer sees their profile` : ""}. ${a.in_pool ? " They stay in your talent pool." : " They aren't in your talent pool, so this is their last copy."} This cannot be undone.`}
+            confirmLabel="Remove permanently"
+            pending={remove.isPending}
+            error={remove.error}
+            onConfirm={() => remove.mutate()}
+            onCancel={() => setConfirming(false)}
+          />
+        </div>
+      ) : null}
+      {/* grid-cols-1 keeps the single phone column inside the screen (an auto column grows to fit). */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
         <aside className="space-y-4">
           <Card>
             <div className="flex items-center gap-4">
@@ -609,7 +637,7 @@ function ApplicantView({ applicant: a, onChanged }: { applicant: Applicant; onCh
                   disabledReason={!a.consent_at ? "Record the candidate's consent first." : !client ? "Set the requirement's client first." : undefined}
                   onClick={() => forward.mutate()}
                 >
-                  Forward to {client ?? "client"}
+                  <span className="min-w-0 truncate">Forward to {client ?? "client"}</span>
                 </Button>
               )}
               {[update, record, forward].map((m, i) => (m.isError ? <p key={i} role="alert" className="mt-2 text-body-sm text-critical-ink"><ApiErrorText error={m.error} /></p> : null))}

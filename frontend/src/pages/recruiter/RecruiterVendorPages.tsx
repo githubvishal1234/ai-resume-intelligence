@@ -101,7 +101,7 @@ function ClientCard({ client: c }: { client: VendorClient }) {
       {confirming ? (
         <DeleteConfirm
           title={`Delete ${c.name}?`}
-          body="Their team's accounts are removed and their requirements stay, without a client. Forwarded profiles are no longer visible to them."
+          body="Their team's accounts are removed and their requirements stay, without a client. Forwarded profiles are no longer visible to them, and candidates need their consent recorded again before going to another client."
           pending={remove.isPending}
           error={remove.error}
           onConfirm={() => remove.mutate()}
@@ -257,8 +257,8 @@ function PoolCard({ candidate: c }: { candidate: PoolCandidate }) {
       ) : null}
       {confirming ? (
         <DeleteConfirm
-          title={`Delete ${c.name} from your pool?`}
-          body="Removes their resume from your pool. Pipelines they're already in keep their own copy."
+          title={`Delete ${c.name} everywhere?`}
+          body="Deletes their resume from your talent pool and takes them out of every requirement, with your notes, contact history and resume copies. Clients no longer see their profile. This cannot be undone."
           pending={remove.isPending}
           error={remove.error}
           onConfirm={() => remove.mutate()}

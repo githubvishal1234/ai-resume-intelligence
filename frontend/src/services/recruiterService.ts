@@ -72,6 +72,7 @@ export const recruiterService = {
   applicants: (jobId: string, status?: PipelineStatus) =>
     api.get<ApplicantSummary[]>(`/recruiter/jobs/${jobId}/applicants${status ? `?status=${status}` : ""}`),
   applicant: (id: string) => api.get<Applicant>(`/recruiter/applicants/${id}`),
+  deleteApplicant: (id: string) => api.delete<void>(`/recruiter/applicants/${id}`),
   updateApplicant: (id: string, patch: { status?: VendorStatus; notes?: string } & Partial<Record<SubmissionField, string>> & Interview) =>
     api.patch<Applicant>(`/recruiter/applicants/${id}`, patch),
   recordConsent: (id: string, note: string) => api.post<Applicant>(`/recruiter/applicants/${id}/consent`, { note }),
@@ -128,7 +129,7 @@ export const careersService = {
     if (input.phone.trim()) form.set("phone", input.phone);
     form.set("consent", String(input.consent));
     form.set("file", input.file);
-    return api.post<{ job_title: string; company: string }>(`/careers/${encodeURIComponent(token)}/apply`, form);
+    return api.post<S["AppliedOut"]>(`/careers/${encodeURIComponent(token)}/apply`, form);
   },
 };
 

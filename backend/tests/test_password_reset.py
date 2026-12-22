@@ -14,6 +14,7 @@ from app.db.session import get_engine
 from app.mail.base import EmailSendFailed, email_status, get_email_sender
 from tests.conftest import STRONG_PASSWORD
 from tests.fake_smtp import FakeSmtp
+from tests.test_recruiting import recruiter
 
 NEW_PASSWORD = "a-brand-new-passphrase"
 
@@ -149,6 +150,14 @@ def test_full_reset_flow(mail_app, smtp: FakeSmtp) -> None:  # type: ignore[no-u
 
     assert sign_in(STRONG_PASSWORD) == 401
     assert sign_in(NEW_PASSWORD) == 200
+
+
+def test_recruiters_and_employers_reset_on_their_own_portal(mail_app, smtp: FakeSmtp) -> None:  # type: ignore[no-untyped-def]
+    recruiter(mail_app)
+    browser = TestClient(mail_app, raise_server_exceptions=False)
+    browser.post("/api/v1/auth/password-reset/request", json={"email": "hr@acme.example"})
+    body = smtp.messages[-1].get_payload(decode=True).decode()  # type: ignore[union-attr]
+    assert "https://app.example.com/recruiter/reset-password?token=" in body
 
 
 def test_new_request_replaces_old_link_and_links_expire(mail_app, smtp: FakeSmtp) -> None:  # type: ignore[no-untyped-def]

@@ -227,32 +227,40 @@ The app is complete and in production shape; these are the open items, most impo
 **Before real users**
 1. **Legal pages.** The site has no terms of service or privacy policy yet. Recruiters hold
    candidates' resumes, so India's Digital Personal Data Protection Act (DPDP) applies; have the
-   consent wording and the privacy policy checked by someone qualified.
+   consent wording and the privacy policy checked by someone qualified. The apply page names
+   the agency that receives the details but gives no way to contact it: the Act expects a
+   consent request to say whom to contact to withdraw consent or ask for deletion.
 2. **Email provider.** Needed for password reset and recruiter alerts (step 10).
-3. **Phone-size check of the recruiter and employer portals.** The job seeker app was checked at
-   phone width; the portals were checked on desktop only.
+3. **Email checks and alerts.** Sign-up doesn't confirm the email address (for any account
+   type), and nobody is emailed when a candidate applies through a link: not the agency, not
+   the candidate.
 4. **Browser tests for the portals.** The job seeker app has full end-to-end tests; the vendor
    and client portals have unit and API tests only.
 
 **Business**
 
-5. **Payments.** Razorpay subscriptions are built; they need live keys and the plans (step 10).
+5. **Payments.** Razorpay subscriptions are built but have never taken a real test-mode payment
+   or received a webhook: do both with test keys before going live (step 10). There are no GST
+   invoices, and nothing to bill agencies: the only paid plan is the job seekers' Pro.
 6. **Paid API plans.** JSearch (job search) and Groq (AI) for real traffic.
 7. **Website improvements** (designed, not built): an audience split ("For job seekers /
    recruiters / employers") with a `/recruiters` page, a trust row (numbers, quotes, logos), a
    shorter landing page, a larger product screenshot, a fuller footer, an agency plan on Pricing.
 8. **Demo guide PDF.** `documents/CorCareer-AI-Demo-Guide.pdf` predates the agency features
-   (teams, reports, history, interviews, pool search, client roles, CTC, profile PDF).
+   (teams, reports, history, interviews, pool search, client roles, CTC, profile PDF), the
+   portals' phone layout and settings pages, and the apply page's new consent wording.
+9. **Admin panel.** It lists every account but doesn't show which are job seekers, recruiters
+   or employers, or which agency they belong to.
 
 **Technical notes**
 
-9. FastAPI is held below 0.165.1 in `backend/pyproject.toml`: that release changes the API
-   description and makes CI's type check fail. To upgrade, raise the limit, run
-   `npm run gen:api` in `frontend/` and commit the result.
-10. Re-importing a PDF made with a **Timeline** template can merge roles that have no location.
+10. FastAPI is held below 0.165.1 in `backend/pyproject.toml`: that release changes the API
+    description and makes CI's type check fail. To upgrade, raise the limit, run
+    `npm run gen:api` in `frontend/` and commit the result.
+11. Re-importing a PDF made with a **Timeline** template can merge roles that have no location.
     One-column templates import back correctly.
-11. The login rate limiter is per process: keep one API container until it moves to a shared store.
-12. `scripts/backup.sh` and `scripts/restore.sh` are from the PostgreSQL era; use
+12. The login rate limiter is per process: keep one API container until it moves to a shared store.
+13. `scripts/backup.sh` and `scripts/restore.sh` are from the PostgreSQL era; use
     `deploy/backup.sh` and the SQL Server restore in DEPLOYMENT.md instead.
-13. Two old pull requests (#14 and #15) are still open, though their changes are already in
+14. Two old pull requests (#14 and #15) are still open, though their changes are already in
     `main`: they can be closed.

@@ -39,6 +39,8 @@ export const routes: RouteObject[] = [
       { path: "/recruiter/login", ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterLoginPage") },
       { path: "/recruiter/register", ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterRegisterPage") },
       { path: "/recruiter/join/:token", ...page(() => import("@/pages/recruiter/RecruiterAuthPages"), "RecruiterJoinTeamPage") },
+      { path: "/recruiter/forgot-password", ...page(() => import("@/pages/auth/PasswordResetPages"), "ForgotPasswordPage") },
+      { path: "/recruiter/reset-password", ...page(() => import("@/pages/auth/PasswordResetPages"), "ResetPasswordPage") },
     ],
   },
   {
@@ -53,6 +55,7 @@ export const routes: RouteObject[] = [
       { path: "/recruiter/pool", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterPoolPage") },
       { path: "/recruiter/reports", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterReportsPage") },
       { path: "/recruiter/team", ...page(() => import("@/pages/recruiter/RecruiterVendorPages"), "RecruiterTeamPage") },
+      { path: "/recruiter/settings", ...page(() => import("@/pages/SettingsPage"), "PortalSettingsPage") },
     ],
   },
   // The client company (employer) portal: its own sign-in, joined through the vendor's invite.
@@ -62,6 +65,8 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/client/login", ...page(() => import("@/pages/client/ClientPages"), "ClientLoginPage") },
       { path: "/client/join/:token", ...page(() => import("@/pages/client/ClientPages"), "ClientJoinPage") },
+      { path: "/client/forgot-password", ...page(() => import("@/pages/auth/PasswordResetPages"), "ForgotPasswordPage") },
+      { path: "/client/reset-password", ...page(() => import("@/pages/auth/PasswordResetPages"), "ResetPasswordPage") },
     ],
   },
   {
@@ -72,6 +77,7 @@ export const routes: RouteObject[] = [
       { path: "/client/jobs/new", ...page(() => import("@/pages/client/ClientPages"), "ClientNewJobPage") },
       { path: "/client/jobs/:jobId", ...page(() => import("@/pages/client/ClientPages"), "ClientJobPage") },
       { path: "/client/candidates/:candidateId", ...page(() => import("@/pages/client/ClientPages"), "ClientCandidatePage") },
+      { path: "/client/settings", ...page(() => import("@/pages/SettingsPage"), "PortalSettingsPage") },
     ],
   },
   {

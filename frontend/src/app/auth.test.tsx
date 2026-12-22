@@ -145,7 +145,7 @@ describe("logout", () => {
     ]);
     const { router } = renderApp("/");
     await screen.findByRole("heading", { name: "Welcome, Ada" });
-    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    await userEvent.click(screen.getByRole("button", { name: /Account menu/ }));
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(calls.find((c) => c.path === "/auth/logout")?.headers["X-CSRF-Token"]).toBe("csrf-abc");
@@ -160,7 +160,7 @@ describe("logout", () => {
     ]);
     const { router } = renderApp("/");
     await screen.findByRole("heading", { name: "Welcome, Ada" });
-    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    await userEvent.click(screen.getByRole("button", { name: /Account menu/ }));
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByText(/couldn't sign you out/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).not.toHaveAttribute("aria-busy");

@@ -639,7 +639,8 @@ export interface paths {
         get: operations["get_applicant_api_v1_recruiter_applicants__applicant_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Applicant */
+        delete: operations["delete_applicant_api_v1_recruiter_applicants__applicant_id__delete"];
         options?: never;
         head?: never;
         /** Update Applicant */
@@ -2520,6 +2521,8 @@ export interface components {
              * Format: uuid
              */
             job_id: string;
+            /** In Pool */
+            in_pool: boolean;
             /** Job Title */
             job_title: string;
             /** Client Name */
@@ -2741,6 +2744,8 @@ export interface components {
             job_title: string;
             /** Company */
             company: string;
+            /** Agency */
+            agency: string;
         };
         /** ApplyAnswer */
         ApplyAnswer: {
@@ -4537,6 +4542,8 @@ export interface components {
             title: string;
             /** Company */
             company: string;
+            /** Agency */
+            agency: string;
             /** Location */
             location: string | null;
             /** Description */
@@ -6858,6 +6865,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApplicantOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_applicant_api_v1_recruiter_applicants__applicant_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

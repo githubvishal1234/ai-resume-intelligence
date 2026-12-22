@@ -19,8 +19,17 @@ function initials(name: string): string {
 const ITEM =
   "flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-body-md text-on-surface transition-colors hover:bg-surface-container-low";
 
-/** The signed-in user in the header: who they are, Settings, Admin (admins only) and Sign out. */
-export function AccountMenu({ user }: { user: { display_name: string; email: string; is_admin?: boolean } }) {
+/**
+ * The signed-in user in the header: who they are, Settings, Admin (admins only) and Sign out.
+ * The recruiter and employer portals pass their own settings page.
+ */
+export function AccountMenu({
+  user,
+  settingsTo = "/settings",
+}: {
+  user: { display_name: string; email: string; is_admin?: boolean };
+  settingsTo?: string;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -31,7 +40,6 @@ export function AccountMenu({ user }: { user: { display_name: string; email: str
     <div ref={root} className="relative">
       <button
         type="button"
-        aria-label="Account menu"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
@@ -44,6 +52,7 @@ export function AccountMenu({ user }: { user: { display_name: string; email: str
           {initials(user.display_name)}
         </span>
         <span className="hidden max-w-40 truncate text-label-md font-medium text-on-surface sm:block">{user.display_name}</span>
+        <span className="sr-only">Account menu</span>
         <ChevronDown className={cn("size-4 text-outline transition-transform", open && "rotate-180")} aria-hidden />
       </button>
       {open ? (
@@ -54,7 +63,7 @@ export function AccountMenu({ user }: { user: { display_name: string; email: str
           </div>
           <ul className="mt-1.5">
             <li>
-              <Link to="/settings" onClick={() => setOpen(false)} className={ITEM}>
+              <Link to={settingsTo} onClick={() => setOpen(false)} className={ITEM}>
                 <Settings className="size-4 text-on-surface-variant" aria-hidden /> Settings
               </Link>
             </li>
