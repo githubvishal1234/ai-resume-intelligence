@@ -44,7 +44,7 @@ jobs:
       - name: Dependency audit
         # One exception: Pillow's ImageMath can crash on a crafted image (CVE-2026-137940) and no
         # release fixes it yet. Nothing here uses ImageMath, and ruff bans it (pyproject.toml).
-        # Once Pillow has a fix: raise its version in requirements.lock, then remove both.
+        # Once Pillow has a fix, remove both: docs/DEPLOY_GUIDE.md has the steps.
         run: pip install pip-audit && pip-audit -r requirements.lock --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   frontend:

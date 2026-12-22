@@ -265,6 +265,8 @@ The app is complete and in production shape; these are the open items, most impo
 14. Two old pull requests (#14 and #15) are still open, though their changes are already in
     `main`: they can be closed.
 15. CI's security audit skips one Pillow flaw (CVE-2026-137940) because no fixed version existed
-    on 22 Dec 2026. Once Pillow is newer than 13.0.0 and fixes it, raise it in
-    `backend/requirements.lock`, then remove `--ignore-vuln` from `.github/workflows/ci.yml` and
-    the `ImageMath` ban from `backend/pyproject.toml`.
+    on 22 Dec 2026. Once a Pillow newer than 13.0.0 fixes it, raise it in
+    `backend/requirements.lock`, then search the repository for `CVE-2026-137940` and remove
+    what you find: `--ignore-vuln` and its comment in `.github/workflows/ci.yml`, the
+    `ImageMath` ban and its `TID251` rule in `backend/pyproject.toml`, the note in
+    `docs/SECURITY.md`, and this item.
