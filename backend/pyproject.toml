@@ -40,8 +40,12 @@ target-version = "py312"
 extend-exclude = ["migrations/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "S", "SIM", "C4"]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "C4", "TID251"]
 ignore = ["S101"]  # assert is fine in tests; app code does not rely on it for validation
+
+# Keeps CI's one audit exception safe (see "Dependency audit" in .github/workflows/ci.yml).
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"PIL.ImageMath".msg = "It can crash on a crafted image (CVE-2026-137940), with no fixed Pillow yet."
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]

@@ -44,6 +44,8 @@ STATUS_WORDS = {
     "rejected": "Rejected",
 }
 INTERVIEW_FIELDS = ("interview_at", "interview_round", "interview_note")
+# What a client company saw and decided about a forwarded candidate.
+SENT_FIELDS = ("forwarded_at", "client_status", "client_feedback", *INTERVIEW_FIELDS)
 JOB_DETAILS = ("openings", "deadline", "priority")
 
 
@@ -68,7 +70,7 @@ class AlreadyApplied(AppError):
 class ConsentRequired(AppError):
     status_code = 422
     code = "CONSENT_REQUIRED"
-    message = "Please agree to share your details with this employer."
+    message = "Please agree to share your details with the recruiter."
 
 
 class AlreadyInPipeline(AppError):
@@ -144,6 +146,30 @@ class RecruitingService:
                 applicant_id=person.id, kind=kind, text=text[:1000], author=author[:120]
             )
         )
+
+    def _clear_forwarding(
+        self, job_ids: list[uuid.UUID], why: str, author: str, *, sent_only: bool = False
+    ) -> None:
+        """A candidate agrees to one client company. When a requirement's client goes or changes,
+        what was agreed and sent is cleared, so the next client sees no one until consent is
+        recorded again and the candidate is forwarded again. History keeps what happened.
+        sent_only: keep consent recorded before any client was named; clear only what was sent."""
+        if not job_ids:
+            return
+        sent = JobApplicant.forwarded_at.is_not(None)
+        for person in self.db.scalars(
+            select(JobApplicant).where(
+                JobApplicant.job_id.in_(job_ids),
+                sent if sent_only else or_(sent, JobApplicant.consent_at.is_not(None)),
+            )
+        ):
+            if person.forwarded_at is not None:  # the old client's decision and interview too
+                for field in SENT_FIELDS:
+                    setattr(person, field, None)
+            person.consent_at = person.consent_note = None
+            if person.status in ("interested", "forwarded"):
+                person.status = "contacted"
+            self._log(person, "event", why, author)
 
     def _set_interview(self, person: JobApplicant, interview: dict[str, Any]) -> bool:
         """Applies the given interview fields (None or '' clears one); True if any changed."""
@@ -341,9 +367,16 @@ class RecruitingService:
         self.db.commit()
         return client
 
-    def delete_client(self, vendor: User, client_id: uuid.UUID) -> None:
-        """Removes the client and its staff accounts; its requirements stay, without a client."""
+    def delete_client(self, vendor: User, client_id: uuid.UUID, actor: str | None = None) -> None:
+        """Removes the client and its staff accounts; its requirements stay, without a client,
+        and what candidates agreed to for this client is cleared."""
         client = self.client(vendor, client_id)
+        jobs = select(RecruiterJob.id).where(RecruiterJob.client_id == client.id)
+        self._clear_forwarding(
+            list(self.db.scalars(jobs)),
+            f"{client.name} was removed: record consent again before forwarding",
+            actor or vendor.display_name,
+        )
         self.db.execute(delete(User).where(User.client_id == client.id))
         self.db.execute(
             update(RecruiterJob).where(RecruiterJob.client_id == client.id).values(client_id=None)
@@ -437,6 +470,7 @@ class RecruitingService:
         status: str | None = None,
         client_id: uuid.UUID | None = None,
         details: dict[str, Any] | None = None,
+        actor: str | None = None,
     ) -> RecruiterJob:
         """details: openings, deadline, priority; None clears openings or deadline."""
         job = self.job(owner, job_id)
@@ -453,6 +487,17 @@ class RecruitingService:
             job.status = status
         if client_id is not None:
             client = self.client(owner, client_id)
+            if client.id != job.client_id:
+                # From no client, only what was sent goes: profiles forwarded to a client that
+                # was removed before this rule existed.
+                before = self.client_name(job.client_id)
+                self._clear_forwarding(
+                    [job.id],
+                    f"Client changed{f' from {before}' if before else ''} to {client.name}:"
+                    " record consent again before forwarding",
+                    actor or owner.display_name,
+                    sent_only=job.client_id is None,
+                )
             job.client_id, job.company = client.id, client.name
         if description is not None and description != job.description:
             job.description = description
@@ -588,17 +633,23 @@ class RecruitingService:
         return candidate
 
     def delete_pool_candidate(self, vendor: User, candidate_id: uuid.UUID) -> None:
+        """Deletes the person from the agency: the pool, and every pipeline they're in (with
+        notes, history and resume copies), found by the pool link or the same email."""
         candidate = self.pool_candidate(vendor, candidate_id)
-        # Pipelines keep their own copy of the resume; only the link to the pool goes.
-        self.db.execute(
-            update(JobApplicant)
-            .where(JobApplicant.pool_candidate_id == candidate.id)
-            .values(pool_candidate_id=None)
-        )
+        same = JobApplicant.pool_candidate_id == candidate.id
+        if candidate.email:
+            same = or_(same, JobApplicant.email == candidate.email)
+        people = self.db.execute(
+            select(JobApplicant.id, JobApplicant.file_key)
+            .join(RecruiterJob, RecruiterJob.id == JobApplicant.job_id)
+            .where(RecruiterJob.owner_id == vendor.id, same)
+        ).all()
+        if people:  # their history goes with them (ON DELETE CASCADE)
+            self.db.execute(delete(JobApplicant).where(JobApplicant.id.in_([p.id for p in people])))
         key = candidate.file_key
         self.db.delete(candidate)
         self.db.commit()
-        self._drop_files([key])
+        self._drop_files([key, *(p.file_key for p in people)])
 
     def pool_file(self, vendor: User, candidate_id: uuid.UUID) -> tuple[str, bytes]:
         candidate = self.pool_candidate(vendor, candidate_id)
@@ -753,6 +804,15 @@ class RecruitingService:
                 job_title=job.title,
             )
         return person
+
+    def delete_applicant(self, owner: User, applicant_id: uuid.UUID) -> None:
+        """Takes one person out of a requirement, with their notes and history (ON DELETE
+        CASCADE); the client no longer sees them. Their talent pool entry stays."""
+        person, _ = self.applicant(owner, applicant_id)
+        key = person.file_key
+        self.db.delete(person)
+        self.db.commit()
+        self._drop_files([key])
 
     def resume_file(self, owner: User, applicant_id: uuid.UUID) -> tuple[str, bytes]:
         person, _ = self.applicant(owner, applicant_id)

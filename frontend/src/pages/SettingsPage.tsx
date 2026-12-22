@@ -45,6 +45,34 @@ export function SettingsPage() {
   );
 }
 
+/** /recruiter/settings and /client/settings: the account parts that apply to those accounts. */
+export function PortalSettingsPage() {
+  const user = useSession().data?.user;
+  const portal = user?.account_type === "client" ? "/client" : "/recruiter";
+  const removes =
+    user?.account_type === "client"
+      ? "Removes your sign-in. Your company's roles and the candidates sent to you stay with your recruiter."
+      : user?.team_owner_id
+        ? "Removes your sign-in. Your agency's clients, requirements and candidates stay with the agency."
+        : "Removes your account and your agency's data: clients and their sign-ins, requirements, the talent pool, candidates and their resumes. Colleagues you invited keep their sign-ins but lose access.";
+  return (
+    <div>
+      <PageHeader
+        title="Settings"
+        description="Your name, password and sign-ins."
+        back={{ to: portal, label: portal === "/client" ? "Our roles" : "Requirements" }}
+      />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <ProfileCard />
+        <AppearanceCard />
+        <PasswordCard />
+        <SignInsCard />
+        <DeleteAccountCard description={`${removes} This happens at once and cannot be undone.`} after={`${portal}/login`} />
+      </div>
+    </div>
+  );
+}
+
 function AppearanceCard() {
   return (
     <Card aria-labelledby="appearance-title">
@@ -334,7 +362,13 @@ function SignInRow({ signIn: s }: { signIn: SignIn }) {
 const deleteSchema = z.object({ password: z.string().min(1, "Enter your password.") });
 type DeleteValues = z.infer<typeof deleteSchema>;
 
-function DeleteAccountCard() {
+function DeleteAccountCard({
+  description = "Removes your account, resumes, uploaded files, jobs, tailored versions, applications and interview practice. This happens at once and cannot be undone.",
+  after = "/login",
+}: {
+  description?: string;
+  after?: string;
+}) {
   const remove = useDeleteAccount();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
@@ -350,7 +384,7 @@ function DeleteAccountCard() {
     setFormError(null);
     try {
       await remove.mutateAsync(password);
-      navigate("/login", { replace: true });
+      navigate(after, { replace: true });
     } catch (error) {
       setFormError(applyServerErrors(error, ["password"], setError));
     }
@@ -360,7 +394,7 @@ function DeleteAccountCard() {
       <CardHeader
         id="delete-title"
         title="Delete account"
-        description="Removes your account, resumes, uploaded files, jobs, tailored versions, applications and interview practice. This happens at once and cannot be undone."
+        description={description}
       />
       {confirming ? (
         <form noValidate onSubmit={onSubmit} className="max-w-md space-y-4">

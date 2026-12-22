@@ -24,7 +24,7 @@ describe("Admin", () => {
     renderApp("/admin");
     expect(await screen.findByText("Page not found")).toBeInTheDocument();
     expect(calls.some((c) => c.path.startsWith("/admin"))).toBe(false);
-    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    await userEvent.click(screen.getByRole("button", { name: /Account menu/ }));
     expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
   });
 
@@ -35,7 +35,7 @@ describe("Admin", () => {
     expect(screen.getByText("4 today")).toBeInTheDocument(); // job searches
     expect(screen.getByText(/96 this month/)).toBeInTheDocument();
     expect(screen.getByText("eve@example.com")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    await userEvent.click(screen.getByRole("button", { name: /Account menu/ }));
     expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 

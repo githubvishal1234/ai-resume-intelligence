@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.core.config import get_settings
+from app.db.session import get_engine
 from tests.conftest import STRONG_PASSWORD
 from tests.fixtures import SAMPLE_TEXT
 from tests.test_jobs import JD
@@ -140,6 +142,43 @@ def test_clients_only_see_their_own_requirements(app: FastAPI) -> None:
     assert hr.get(f"{R}/jobs/{job['id']}").json()["client_name"] == "Northwind"
 
 
+def test_a_new_client_never_sees_who_agreed_to_the_old_one(app: FastAPI) -> None:
+    hr = recruiter(app)
+    northwind = hr.post(R + "/clients", json={"name": "Northwind"}).json()
+    globex = hr.post(R + "/clients", json={"name": "Globex"}).json()
+    sam = client_staff(app, globex["invite_token"], "sam@globex.example")
+    job = hr.post(
+        R + "/jobs", json={"title": "Backend", "description": JD, "client_id": northwind["id"]}
+    ).json()
+    upload(hr, ("priya.txt", SAMPLE_TEXT))
+    pid = hr.get(f"{R}/jobs/{job['id']}/matches").json()[0]["candidate"]["id"]
+    person = hr.post(f"{R}/jobs/{job['id']}/pipeline", json={"pool_candidate_id": pid}).json()
+    hr.post(f"{R}/applicants/{person['id']}/consent", json={})
+    hr.post(f"{R}/applicants/{person['id']}/forward")
+    hr.patch(f"{R}/applicants/{person['id']}", json={"interview_round": "Round 1 at Northwind"})
+
+    # The requirement moves to Globex: nobody is sent until consent is recorded again.
+    moved = hr.patch(f"{R}/jobs/{job['id']}", json={"client_id": globex["id"]})
+    assert moved.status_code == 200 and moved.json()["client_name"] == "Globex"
+    assert sam.get(f"{CL}/jobs/{job['id']}/candidates").json() == []
+    assert sam.get(f"{CL}/candidates/{person['id']}").status_code == 404
+    now = hr.get(f"{R}/applicants/{person['id']}").json()
+    assert (now["status"], now["consent_at"], now["forwarded_at"]) == ("contacted", None, None)
+    assert (now["client_status"], now["interview_round"]) == (None, None)
+    history = [a["text"] for a in hr.get(f"{R}/applicants/{person['id']}/activities").json()]
+    assert "Client changed from Northwind to Globex: record consent again before forwarding" in (
+        history
+    )
+
+    # Removing the client clears what was agreed for it, too.
+    hr.post(f"{R}/applicants/{person['id']}/consent", json={})
+    hr.post(f"{R}/applicants/{person['id']}/forward")
+    assert len(sam.get(f"{CL}/jobs/{job['id']}/candidates").json()) == 1
+    assert hr.delete(f"{R}/clients/{globex['id']}").status_code == 204
+    gone = hr.get(f"{R}/applicants/{person['id']}").json()
+    assert (gone["status"], gone["consent_at"], gone["forwarded_at"]) == ("contacted", None, None)
+
+
 def test_pool_needs_an_email_before_the_pipeline_and_applying_joins_the_pool(
     app: FastAPI,
 ) -> None:
@@ -163,8 +202,52 @@ def test_pool_needs_an_email_before_the_pipeline_and_applying_joins_the_pool(
     bad = upload(hr, ("empty.txt", "x"))
     assert bad.json()["added"] == [] and bad.json()["failed"][0]["file_name"] == "empty.txt"
     assert hr.delete(f"{R}/pool/{added['id']}").status_code == 204
-    # The pipeline keeps its own copy after the pool entry is deleted.
-    assert len(hr.get(f"{R}/jobs/{job['id']}/applicants").json()) == 2
+    # Deleting from the pool deletes the person everywhere, their pipeline entry included.
+    remaining = hr.get(f"{R}/jobs/{job['id']}/applicants").json()
+    assert [p["name"] for p in remaining] == ["Priya Raman"]
+
+
+def test_remove_from_one_requirement_or_delete_everywhere(app: FastAPI) -> None:
+    hr, other = recruiter(app), recruiter(app, "hr@globex.example")
+    northwind = hr.post(R + "/clients", json={"name": "Northwind"}).json()
+    maya = client_staff(app, northwind["invite_token"])
+    first = hr.post(
+        R + "/jobs",
+        json={"title": "Backend Engineer", "description": JD, "client_id": northwind["id"]},
+    ).json()
+    second = post_job(hr)
+    # The apply page and its answer name the agency that receives the details.
+    public = TestClient(app).get(f"/api/v1/careers/{first['apply_token']}").json()
+    assert (public["company"], public["agency"]) == ("Northwind", "Acme Analytics")
+    assert apply(app, first["apply_token"]).json()["agency"] == "Acme Analytics"
+    pool_id = hr.get(R + "/pool").json()[0]["id"]
+    hr.post(f"{R}/jobs/{second['id']}/pipeline", json={"pool_candidate_id": pool_id})
+    one = hr.get(f"{R}/jobs/{first['id']}/applicants").json()[0]["id"]
+    assert hr.get(f"{R}/applicants/{one}").json()["in_pool"] is True
+    hr.post(f"{R}/applicants/{one}/activities", json={"kind": "call", "text": "Keen on Northwind"})
+    hr.post(f"{R}/applicants/{one}/consent", json={})
+    hr.post(f"{R}/applicants/{one}/forward")
+    assert maya.get(f"{CL}/candidates/{one}").status_code == 200
+
+    # One requirement: that entry, its history and its resume copy go; the pool keeps her.
+    assert other.delete(f"{R}/applicants/{one}").status_code == 404
+    assert hr.delete(f"{R}/applicants/{one}").status_code == 204
+    assert hr.get(f"{R}/applicants/{one}").status_code == 404
+    assert maya.get(f"{CL}/candidates/{one}").status_code == 404
+    with get_engine().connect() as conn:
+        left = conn.scalar(
+            text("select count(*) from applicant_activities where applicant_id = :id"), {"id": one}
+        )
+    assert left == 0
+    assert [c["id"] for c in hr.get(R + "/pool").json()] == [pool_id]
+    two = hr.get(f"{R}/jobs/{second['id']}/applicants").json()[0]["id"]
+
+    # From the pool: everywhere, every pipeline and resume copy included.
+    assert other.delete(f"{R}/pool/{pool_id}").status_code == 404
+    assert hr.delete(f"{R}/pool/{pool_id}").status_code == 204
+    assert hr.get(R + "/pool").json() == []
+    assert hr.get(f"{R}/jobs/{second['id']}/applicants").json() == []
+    assert hr.get(f"{R}/applicants/{two}/resume").status_code == 404
 
 
 def test_deleting_a_vendor_removes_its_clients_staff(app: FastAPI) -> None:

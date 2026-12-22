@@ -3,14 +3,14 @@ import { ListChecks, Link2, Users } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, Outlet, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { EmptyState, PageLoading } from "@/components/ui/States";
-import { useLogin, useLogout, useRegisterRecruiter, useRegisterTeam, useSession } from "@/hooks/useSession";
+import { useAuthOptions, useLogin, useLogout, useRegisterRecruiter, useRegisterTeam, useSession } from "@/hooks/useSession";
 import { applyServerErrors } from "@/lib/formErrors";
 import { PASSWORD_MIN } from "@/pages/auth/RegisterPage";
 import { teamInvite } from "@/services/recruiterService";
@@ -24,8 +24,10 @@ const PROMISES = [
 /** The recruiter portal's own sign-in pages: separate from the job seeker sign-in at /login. */
 export function RecruiterAuthLayout() {
   const session = useSession();
+  const { pathname } = useLocation();
   if (session.isPending) return <div className="p-6"><PageLoading label="Loading" /></div>;
-  if (session.data?.user.account_type === "recruiter") return <Navigate to="/recruiter" replace />;
+  // A reset link works whether or not this browser is signed in.
+  if (session.data?.user.account_type === "recruiter" && pathname !== "/recruiter/reset-password") return <Navigate to="/recruiter" replace />;
   return (
     <div className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col px-4 py-8 sm:px-10">
@@ -71,6 +73,7 @@ const loginSchema = z.object({
 
 export function RecruiterLoginPage() {
   const login = useLogin();
+  const canReset = useAuthOptions().data?.password_reset === true;
   const logout = useLogout();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
@@ -115,6 +118,11 @@ export function RecruiterLoginPage() {
             <Input id={id} type="password" autoComplete="current-password" aria-describedby={describedBy} invalid={invalid} {...register("password")} />
           )}
         </Field>
+        {canReset ? (
+          <p className="-mt-2 text-right text-body-sm">
+            <Link to="/recruiter/forgot-password" className="font-medium text-primary hover:underline">Forgot your password?</Link>
+          </p>
+        ) : null}
         <Button type="submit" className="w-full" loading={login.isPending || logout.isPending}>
           Sign in
         </Button>

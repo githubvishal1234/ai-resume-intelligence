@@ -69,13 +69,15 @@ class PasswordResetService:
         )
         self.db.flush()
         base = (self.settings.app_base_url or "").rstrip("/")
+        # Recruiters and employers reset on their own portal's page, then sign in there.
+        portal = {"recruiter": "/recruiter", "client": "/client"}.get(user.account_type, "")
         try:
             get_email_sender(self.settings).send(
                 user.email,
                 "password_reset",
                 {
                     "display_name": user.display_name,
-                    "link": f"{base}/reset-password?token={quote(token)}",
+                    "link": f"{base}{portal}/reset-password?token={quote(token)}",
                     "ttl_minutes": ttl,
                 },
             )

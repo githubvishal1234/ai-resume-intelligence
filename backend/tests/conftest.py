@@ -34,6 +34,7 @@ Settings.model_config["env_file"] = None
 from app.auth.router import reset_rate_limiters  # noqa: E402
 from app.db.session import get_engine  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.recruiting.router import _apply_limiter  # noqa: E402
 
 
 def _alembic_config() -> Config:
@@ -69,6 +70,7 @@ def _clean_state() -> Iterator[None]:
         ):
             conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608 - fixed table names
     reset_rate_limiters()
+    _apply_limiter.reset()  # every test client shares one address
     yield
 
 

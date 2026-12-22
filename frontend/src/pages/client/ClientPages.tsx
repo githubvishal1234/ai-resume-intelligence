@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Briefcase, CheckCircle2, ClipboardCheck, Download, Eye, LogOut, Plus } from "lucide-react";
+import { Briefcase, CheckCircle2, ClipboardCheck, Download, Eye, Plus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, Outlet, ScrollRestoration, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
+import { AccountMenu } from "@/components/layout/AccountMenu";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
@@ -15,7 +16,7 @@ import { Notice } from "@/components/ui/Notice";
 import { Pill, type PillTone } from "@/components/ui/Pill";
 import { ScoreRing } from "@/components/ui/Score";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
-import { useLogin, useLogout, useRegisterClient, useSession } from "@/hooks/useSession";
+import { useAuthOptions, useLogin, useLogout, useRegisterClient, useSession } from "@/hooks/useSession";
 import { cn } from "@/lib/cn";
 import { applyServerErrors } from "@/lib/formErrors";
 import { PASSWORD_MIN } from "@/pages/auth/RegisterPage";
@@ -37,8 +38,10 @@ const DECISION_TONE: Record<string, PillTone> = { pending: "info", interview: "b
 /** The client company portal's own sign-in pages: separate from job seekers and vendors. */
 export function ClientAuthLayout() {
   const session = useSession();
+  const { pathname } = useLocation();
   if (session.isPending) return <div className="p-6"><PageLoading label="Loading" /></div>;
-  if (session.data?.user.account_type === "client") return <Navigate to="/client" replace />;
+  // A reset link works whether or not this browser is signed in.
+  if (session.data?.user.account_type === "client" && pathname !== "/client/reset-password") return <Navigate to="/client" replace />;
   return (
     <div className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col px-4 py-8 sm:px-10">
@@ -83,6 +86,7 @@ const loginSchema = z.object({
 
 export function ClientLoginPage() {
   const login = useLogin();
+  const canReset = useAuthOptions().data?.password_reset === true;
   const logout = useLogout();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
@@ -113,6 +117,11 @@ export function ClientLoginPage() {
         <Field label="Password" error={errors.password?.message}>
           {({ id, describedBy, invalid }) => <Input id={id} type="password" autoComplete="current-password" aria-describedby={describedBy} invalid={invalid} {...register("password")} />}
         </Field>
+        {canReset ? (
+          <p className="-mt-2 text-right text-body-sm">
+            <Link to="/client/forgot-password" className="font-medium text-primary hover:underline">Forgot your password?</Link>
+          </p>
+        ) : null}
         <Button type="submit" className="w-full" loading={login.isPending || logout.isPending}>Sign in</Button>
       </form>
       <p className="mt-6 text-center text-body-md text-on-surface-variant">New here? Ask your recruiter for your company's invite link.</p>
@@ -179,7 +188,7 @@ export function ClientJoinPage() {
 // ---- the portal -------------------------------------------------------------------------
 export function ClientShell() {
   const session = useSession();
-  const logout = useLogout();
+  const { pathname } = useLocation();
   if (session.isPending) return <div className="p-6"><PageLoading label="Checking your session" /></div>;
   if (!session.data) return <Navigate to="/client/login" replace />;
   const user = session.data.user;
@@ -198,17 +207,24 @@ export function ClientShell() {
     <div className="min-h-dvh bg-surface">
       <header className="sticky top-0 z-10 border-b border-hairline bg-surface/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-4 sm:px-6">
-          <Link to="/client" className="flex items-center gap-2">
+          <Link to="/client" className="flex shrink-0 items-center gap-2">
             <BrandMark />
-            <span className="hidden rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed sm:inline">for Employers</span>
+            <span className="hidden whitespace-nowrap rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed sm:inline">for Employers</span>
           </Link>
-          <Link to="/client" className="ml-2 inline-flex items-center gap-1.5 rounded-control bg-primary-fixed px-2.5 py-1.5 text-body-md font-medium text-on-primary-fixed">
-            <Briefcase className="size-4" aria-hidden /> <span className="hidden sm:inline">Our roles</span>
+          {/* On phones the brand leads home, so this link waits for room. */}
+          <Link
+            to="/client"
+            aria-current={pathname.startsWith("/client/settings") ? undefined : "page"}
+            className={cn(
+              "ml-2 hidden items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 py-1.5 text-body-md sm:inline-flex",
+              pathname.startsWith("/client/settings") ? "text-on-surface-variant hover:bg-surface-container-low" : "bg-primary-fixed font-medium text-on-primary-fixed",
+            )}
+          >
+            <Briefcase className="size-4" aria-hidden /> Our roles
           </Link>
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden max-w-56 truncate text-label-md text-on-surface-variant md:inline">{user.display_name} · {user.company_name}</span>
             <ThemeToggle />
-            <Button variant="ghost" size="sm" icon={<LogOut className="size-4" aria-hidden />} loading={logout.isPending} onClick={() => logout.mutate()}>Sign out</Button>
+            <AccountMenu user={{ display_name: user.display_name, email: user.email }} settingsTo="/client/settings" />
           </div>
         </div>
       </header>

@@ -168,6 +168,9 @@ class ApplicantSummaryOut(BaseModel):
 
 class ApplicantOut(ApplicantSummaryOut):
     job_id: uuid.UUID
+    # Also in the talent pool (always, except pipeline entries from before pool deletes
+    # removed them everywhere).
+    in_pool: bool
     job_title: str
     client_name: str | None
     file_name: str
@@ -300,6 +303,8 @@ class AddToPipelineIn(BaseModel):
 class PublicJobOut(BaseModel):
     title: str
     company: str
+    # The recruiting agency that receives applications and keeps them in its talent pool.
+    agency: str
     location: str | None
     description: str
     open: bool
@@ -310,6 +315,7 @@ class PublicJobOut(BaseModel):
 class AppliedOut(BaseModel):
     job_title: str
     company: str
+    agency: str
 
 
 class InviteOut(BaseModel):
@@ -447,6 +453,7 @@ def _applicant_out(service: RecruitingService, a: JobApplicant, job: RecruiterJo
     return ApplicantOut(
         **_summary(a),
         job_id=job.id,
+        in_pool=a.pool_candidate_id is not None,
         job_title=job.title,
         client_name=service.client_name(job.client_id),
         file_name=a.file_name,
@@ -536,8 +543,10 @@ def reset_invite(client_id: uuid.UUID, recruiter: Recruiter, service: Service) -
 
 
 @router.delete("/clients/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_client(client_id: uuid.UUID, recruiter: Recruiter, service: Service) -> None:
-    service.delete_client(recruiter, client_id)
+def delete_client(
+    client_id: uuid.UUID, recruiter: Recruiter, actor: Actor, service: Service
+) -> None:
+    service.delete_client(recruiter, client_id, actor.display_name)
 
 
 # ---- vendor: requirements ---------------------------------------------------------------
@@ -591,7 +600,11 @@ def get_job(job_id: uuid.UUID, recruiter: Recruiter, service: Service) -> Recrui
 
 @router.patch("/jobs/{job_id}", response_model=RecruiterJobOut)
 def update_job(
-    job_id: uuid.UUID, body: RecruiterJobPatch, recruiter: Recruiter, service: Service
+    job_id: uuid.UUID,
+    body: RecruiterJobPatch,
+    recruiter: Recruiter,
+    actor: Actor,
+    service: Service,
 ) -> RecruiterJobOut:
     job = service.update_job(
         recruiter,
@@ -602,6 +615,7 @@ def update_job(
         status=body.status,
         client_id=body.client_id,
         details=body.model_dump(include={"openings", "deadline", "priority"}, exclude_unset=True),
+        actor=actor.display_name,
     )
     return _job_out(service, job, *_counts(service, recruiter, job_id))
 
@@ -681,6 +695,11 @@ def update_applicant(
         actor=actor.display_name,
     )
     return _applicant_out(service, *service.applicant(recruiter, applicant_id))
+
+
+@router.delete("/applicants/{applicant_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_applicant(applicant_id: uuid.UUID, recruiter: Recruiter, service: Service) -> None:
+    service.delete_applicant(recruiter, applicant_id)
 
 
 @router.post("/applicants/{applicant_id}/consent", response_model=ApplicantOut)
@@ -820,6 +839,12 @@ def download_pool_resume(
 def _vendor_company(service: RecruitingService, job: RecruiterJob) -> str | None:
     vendor = service.db.get(User, job.owner_id)
     return vendor.company_name if vendor else None
+
+
+def _agency(service: RecruitingService, job: RecruiterJob) -> str:
+    """Who an applicant's details go to: the agency's name (its owner's, if none was given)."""
+    vendor = service.db.get(User, job.owner_id)
+    return (vendor.company_name or vendor.display_name) if vendor else job.company
 
 
 @client_router.get("/jobs", response_model=list[ClientJobOut])
@@ -972,6 +997,7 @@ def public_job(token: str, service: Service) -> PublicJobOut:
     return PublicJobOut(
         title=job.title,
         company=job.company,
+        agency=_agency(service, job),
         location=job.location,
         description=job.description,
         open=job.status == "open",
@@ -1007,4 +1033,4 @@ async def apply(
         data=data,
     )
     job = service.public_job(token)
-    return AppliedOut(job_title=job.title, company=job.company)
+    return AppliedOut(job_title=job.title, company=job.company, agency=_agency(service, job))

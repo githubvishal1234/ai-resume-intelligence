@@ -42,7 +42,10 @@ jobs:
       - run: DATABASE_URL=$TEST_DATABASE_URL python -m app.db.create_database
       - run: pytest
       - name: Dependency audit
-        run: pip install pip-audit && pip-audit -r requirements.lock
+        # One exception: Pillow's ImageMath can crash on a crafted image (CVE-2026-137940) and no
+        # release fixes it yet. Nothing here uses ImageMath, and ruff bans it (pyproject.toml).
+        # Once Pillow has a fix, remove both: docs/DEPLOY_GUIDE.md has the steps.
+        run: pip install pip-audit && pip-audit -r requirements.lock --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   frontend:
     runs-on: ubuntu-latest

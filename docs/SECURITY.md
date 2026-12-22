@@ -140,7 +140,9 @@
   endpoint and gets 404: resumes, jobs, matches, tailoring, output, applications,
   notifications and interview prep.
 - **Dependencies:** `pip-audit` (runtime lock) and `npm audit` (all dependencies) found no
-  known vulnerabilities. Both run in CI.
+  known vulnerabilities. Both run in CI. One exception since 22 Dec 2026: Pillow's
+  `ImageMath` can crash on a crafted image (CVE-2026-137940) and no release fixes it yet.
+  The app doesn't use `ImageMath` and the linter bans it.
 - **Headers:** the API sends `nosniff`, `DENY` framing, `no-referrer`, `no-store` and a
   `default-src 'none'` CSP on every response, including errors and 404s (tested). nginx sends
   the SPA's CSP. HSTS belongs at the TLS terminator (see DEPLOYMENT.md).

@@ -1,19 +1,21 @@
-import { BarChart3, Briefcase, Building2, LogOut, UserPlus, Users } from "lucide-react";
+import { BarChart3, Briefcase, Building2, UserPlus, Users } from "lucide-react";
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import { AccountMenu } from "@/components/layout/AccountMenu";
 import { BrandMark } from "@/components/layout/BrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, PageLoading } from "@/components/ui/States";
-import { useLogout, useSession } from "@/hooks/useSession";
+import { useSession } from "@/hooks/useSession";
 import { cn } from "@/lib/cn";
 
 // Requirements is the home page, so it stays highlighted on a requirement and its candidates.
+// `short` labels the phone tab bar, where "Requirements" doesn't fit.
 const NAV = [
-  { to: "/recruiter", label: "Requirements", icon: Briefcase },
-  { to: "/recruiter/clients", label: "Clients", icon: Building2 },
-  { to: "/recruiter/pool", label: "Talent pool", icon: Users },
-  { to: "/recruiter/reports", label: "Reports", icon: BarChart3 },
-  { to: "/recruiter/team", label: "Team", icon: UserPlus },
+  { to: "/recruiter", label: "Requirements", short: "Jobs", icon: Briefcase },
+  { to: "/recruiter/clients", label: "Clients", short: "Clients", icon: Building2 },
+  { to: "/recruiter/pool", label: "Talent pool", short: "Pool", icon: Users },
+  { to: "/recruiter/reports", label: "Reports", short: "Reports", icon: BarChart3 },
+  { to: "/recruiter/team", label: "Team", short: "Team", icon: UserPlus },
 ];
 
 /**
@@ -22,7 +24,6 @@ const NAV = [
  */
 export function RecruiterShell() {
   const session = useSession();
-  const logout = useLogout();
   const { pathname } = useLocation();
   if (session.isPending) return <div className="p-6"><PageLoading label="Checking your session" /></div>;
   if (!session.data) return <Navigate to="/recruiter/login" replace />;
@@ -38,47 +39,66 @@ export function RecruiterShell() {
       </div>
     );
   }
+  const items = NAV.filter((n) => n.to !== "/recruiter/team" || !user.team_owner_id);
+  const active = (to: string) =>
+    to === "/recruiter" ? !/^\/recruiter\/(clients|pool|reports|team|settings)/.test(pathname) : pathname.startsWith(to);
   return (
     <div className="min-h-dvh bg-surface">
       <header className="sticky top-0 z-10 border-b border-hairline bg-surface/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-4 sm:px-6">
           <Link to="/recruiter" className="flex shrink-0 items-center gap-2">
             <BrandMark />
-            <span className="hidden whitespace-nowrap rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed sm:inline">for Recruiters</span>
+            {/* Hidden while the full menu shares the header with less room (1024 to 1279 px). */}
+            <span className="hidden whitespace-nowrap rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed sm:inline lg:hidden xl:inline">for Recruiters</span>
           </Link>
-          <nav aria-label="Recruiter" className="ml-2 flex gap-1">
-            {NAV.filter((n) => n.to !== "/recruiter/team" || !user.team_owner_id).map(({ to, label, icon: Icon }) => {
-              const active = to === "/recruiter" ? !/^\/recruiter\/(clients|pool|reports|team)/.test(pathname) : pathname.startsWith(to);
-              return (
-                <Link
-                  key={to}
-                  to={to}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-control px-2.5 py-1.5 text-body-md transition-colors",
-                    active ? "bg-primary-fixed font-medium text-on-primary-fixed" : "text-on-surface-variant hover:bg-surface-container-low",
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden /> <span className="hidden whitespace-nowrap lg:inline">{label}</span>
-                </Link>
-              );
-            })}
+          {/* Wide screens have it here; phones and tablets, in the tab bar at the bottom. */}
+          <nav aria-label="Recruiter" className="ml-2 hidden gap-1 lg:flex">
+            {items.map(({ to, label, icon: Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                aria-current={active(to) ? "page" : undefined}
+                className={cn(
+                  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 py-1.5 text-body-md transition-colors",
+                  active(to) ? "bg-primary-fixed font-medium text-on-primary-fixed" : "text-on-surface-variant hover:bg-surface-container-low",
+                )}
+              >
+                <Icon className="size-4" aria-hidden /> {label}
+              </Link>
+            ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden max-w-56 truncate text-label-md text-on-surface-variant 2xl:inline">
-              {user.display_name}{user.company_name ? ` · ${user.company_name}` : ""}
-            </span>
             <ThemeToggle />
-            <Button variant="ghost" size="sm" icon={<LogOut className="size-4" aria-hidden />} loading={logout.isPending} onClick={() => logout.mutate()}>
-              Sign out
-            </Button>
+            <AccountMenu user={{ display_name: user.display_name, email: user.email }} settingsTo="/recruiter/settings" />
           </div>
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-[1180px] px-4 pb-16 pt-6 sm:px-6 lg:pt-8">
+      <main id="main" className="mx-auto w-full max-w-[1180px] px-4 pb-24 pt-6 sm:px-6 lg:pb-16 lg:pt-8">
         <Outlet />
         <ScrollRestoration />
       </main>
+      <nav
+        aria-label="Recruiter"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-surface-container-lowest pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        <ul className="grid auto-cols-fr grid-flow-col">
+          {items.map(({ to, short, icon: Icon }) => (
+            <li key={to}>
+              <Link
+                to={to}
+                aria-current={active(to) ? "page" : undefined}
+                className={cn(
+                  "flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-label-sm",
+                  active(to) ? "font-semibold text-primary" : "text-on-surface-variant",
+                )}
+              >
+                <Icon className="size-5" aria-hidden />
+                {short}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }

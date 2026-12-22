@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
@@ -10,12 +10,18 @@ import { useConfirmReset, useRequestReset } from "@/hooks/useSession";
 import { applyServerErrors } from "@/lib/formErrors";
 import { ApiError } from "@/services/apiClient";
 
+/** "/recruiter" or "/client" on those portals' reset pages, "" in the job seeker app. */
+function usePortal(): string {
+  return /^\/(recruiter|client)\//.exec(useLocation().pathname)?.[0].slice(0, -1) ?? "";
+}
+
 const forgotSchema = z.object({
   email: z.string().trim().min(1, "Enter your email.").email("Enter a valid email address."),
 });
 type ForgotValues = z.infer<typeof forgotSchema>;
 
 export function ForgotPasswordPage() {
+  const portal = usePortal();
   const send = useRequestReset();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -65,7 +71,7 @@ export function ForgotPasswordPage() {
         </>
       )}
       <p className="mt-6 text-center text-body-md text-on-surface-variant">
-        <Link to="/login" className="font-medium text-primary hover:underline">
+        <Link to={`${portal}/login`} className="font-medium text-primary hover:underline">
           Back to sign in
         </Link>
       </p>
@@ -82,6 +88,7 @@ const resetSchema = z
 type ResetValues = z.infer<typeof resetSchema>;
 
 export function ResetPasswordPage() {
+  const portal = usePortal();
   const [params] = useSearchParams();
   // Read the token once, then drop it from the address bar and history.
   const [token] = useState(() => params.get("token") ?? "");
@@ -117,7 +124,7 @@ export function ResetPasswordPage() {
         <p className="mt-1 text-body-md text-on-surface-variant">
           You've been signed out everywhere. Sign in with your new password.
         </p>
-        <ButtonLink to="/login" variant="primary" className="mt-6 w-full">
+        <ButtonLink to={`${portal}/login`} variant="primary" className="mt-6 w-full">
           Sign in
         </ButtonLink>
       </>
@@ -130,7 +137,7 @@ export function ResetPasswordPage() {
         <p className="mt-1 text-body-md text-on-surface-variant">
           It has expired or was already used. Reset links work once.
         </p>
-        <ButtonLink to="/forgot-password" variant="primary" className="mt-6 w-full">
+        <ButtonLink to={`${portal}/forgot-password`} variant="primary" className="mt-6 w-full">
           Ask for a new link
         </ButtonLink>
       </>

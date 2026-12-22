@@ -91,7 +91,11 @@ def test_applicants_are_scored_ranked_and_managed(app: FastAPI) -> None:
     job = post_job(hr)
     applied = apply(app, job["apply_token"])
     assert applied.status_code == 201, applied.text
-    assert applied.json() == {"job_title": "Senior Backend Engineer", "company": "Acme Analytics"}
+    assert applied.json() == {
+        "job_title": "Senior Backend Engineer",
+        "company": "Acme Analytics",
+        "agency": "Acme Analytics",
+    }
 
     listed = hr.get(f"{R}/jobs/{job['id']}/applicants").json()
     assert len(listed) == 1
