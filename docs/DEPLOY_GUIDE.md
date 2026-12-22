@@ -264,3 +264,7 @@ The app is complete and in production shape; these are the open items, most impo
     `deploy/backup.sh` and the SQL Server restore in DEPLOYMENT.md instead.
 14. Two old pull requests (#14 and #15) are still open, though their changes are already in
     `main`: they can be closed.
+15. CI's security audit skips one Pillow flaw (CVE-2026-137940) because no fixed version existed
+    on 22 Dec 2026. Once Pillow is newer than 13.0.0 and fixes it, raise it in
+    `backend/requirements.lock`, then remove `--ignore-vuln` from `.github/workflows/ci.yml` and
+    the `ImageMath` ban from `backend/pyproject.toml`.
