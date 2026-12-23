@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tracemalloc
 from typing import Any
 
 import pytest
@@ -14,6 +15,7 @@ from app.db.session import get_engine, get_sessionmaker
 from app.models import Resume, ResumeFile, ResumeVersion
 from app.resumes.analysis import analyze
 from app.resumes.content import MAX_BULLETS, ResumeContent
+from app.resumes.extraction import ExtractionFailed, UploadRejected, extract_text
 from app.resumes.parser import parse_resume
 from app.tailoring.factcheck import master_text
 from tests.conftest import login_as
@@ -121,6 +123,27 @@ def test_upload_rejects_encrypted_pdf_and_macro_docx(user_client: TestClient) ->
     assert pdf.status_code == 422 and "Password" in pdf.json()["message"]
     docm = upload(user_client, "resume.docx", make_docm())
     assert docm.status_code == 422 and "Macro" in docm.json()["message"]
+
+
+@pytest.mark.parametrize(
+    "damage", [(b"/Pages 2 0 R", b"/Pagez 2 0 R"), (b"/Kids [3 0 R]", b"/Kids  3 0 R ")]
+)
+def test_a_damaged_pdf_is_refused_politely(damage: tuple[bytes, bytes]) -> None:
+    with pytest.raises(UploadRejected, match="could not be opened"):
+        extract_text("resume.pdf", make_pdf().replace(*damage), 10**7)
+
+
+def test_a_small_pdf_cannot_unpack_into_all_the_memory() -> None:
+    """30 MB of character table fit in an upload of 30 KB (CVE-2026-150312)."""
+    pdf = make_pdf(char_table=b"1 beginbfchar\n" + b"1 " * 15_000_000 + b"\nendbfchar")
+    tracemalloc.start()
+    try:
+        with pytest.raises(ExtractionFailed):
+            extract_text("resume.pdf", pdf, 10**7)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 50 * 1024 * 1024
 
 
 def test_upload_rejects_oversized_file(settings, app: FastAPI, user_client: TestClient) -> None:  # type: ignore[no-untyped-def]

@@ -26,6 +26,9 @@ MEDIA_TYPES: dict[FileKind, str] = {
 MAX_PDF_PAGES = 20
 MAX_TEXT_CHARS = 60_000
 MAX_DOCX_UNCOMPRESSED = 25 * 1024 * 1024  # zip-bomb guard
+# The same guard for PDFs: the most any one part may unpack to. Without it an upload of 68 KB could
+# take 1 GB of memory to read (CVE-2026-150312). Real resumes stay far below it.
+MAX_PDF_UNPACKED = 10 * 1024 * 1024
 
 
 class UploadRejected(AppError):
@@ -103,24 +106,30 @@ def _clean(text: str) -> tuple[str, bool]:
 
 
 def _extract_pdf(data: bytes) -> tuple[str, int]:
-    from pypdf import PdfReader
-    from pypdf.errors import PdfReadError
+    from pypdf import PdfReader, apply_configuration
 
-    try:
-        reader = PdfReader(io.BytesIO(data))
-    except (PdfReadError, ValueError, OSError):
-        raise UploadRejected("This PDF could not be opened.") from None
-    if reader.is_encrypted:
-        raise UploadRejected("Password-protected PDFs are not accepted.")
-    pages = len(reader.pages)
-    if pages > MAX_PDF_PAGES:
-        raise UploadRejected(f"Documents longer than {MAX_PDF_PAGES} pages are not accepted.")
-    parts: list[str] = []
-    for page in reader.pages:
+    with apply_configuration(
+        zlib_maximum_output_length=MAX_PDF_UNPACKED,
+        lzw_maximum_output_length=MAX_PDF_UNPACKED,
+        run_length_maximum_output_length=MAX_PDF_UNPACKED,
+        array_based_stream_maximum_output_length=MAX_PDF_UNPACKED,
+    ):
         try:
-            parts.append(page.extract_text() or "")
-        except Exception:  # noqa: BLE001 - a damaged page must not crash the request
-            parts.append("")
+            reader = PdfReader(io.BytesIO(data))
+            encrypted = reader.is_encrypted
+            pages = 0 if encrypted else len(reader.pages)
+        except Exception:  # noqa: BLE001 - a damaged file fails in many unrelated ways
+            raise UploadRejected("This PDF could not be opened.") from None
+        if encrypted:
+            raise UploadRejected("Password-protected PDFs are not accepted.")
+        if pages > MAX_PDF_PAGES:
+            raise UploadRejected(f"Documents longer than {MAX_PDF_PAGES} pages are not accepted.")
+        parts: list[str] = []
+        for number in range(pages):
+            try:
+                parts.append(reader.pages[number].extract_text() or "")
+            except Exception:  # noqa: BLE001 - a damaged page must not crash the request
+                parts.append("")
     return "\n".join(parts), pages
 
 

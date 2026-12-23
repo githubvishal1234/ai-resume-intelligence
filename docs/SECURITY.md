@@ -140,9 +140,12 @@
   endpoint and gets 404: resumes, jobs, matches, tailoring, output, applications,
   notifications and interview prep.
 - **Dependencies:** `pip-audit` (runtime lock) and `npm audit` (all dependencies) found no
-  known vulnerabilities. Both run in CI. One exception since 22 Dec 2026: Pillow's
+  known vulnerabilities. Both run in CI. Two exceptions. Since 22 Dec 2026: Pillow's
   `ImageMath` can crash on a crafted image (CVE-2026-137940) and no release fixes it yet.
-  The app doesn't use `ImageMath` and the linter bans it.
+  The app doesn't use `ImageMath` and the linter bans it. Since 23 Dec 2026: a crafted PDF can
+  make pypdf use up the memory (CVE-2026-150312), and the releases that fix it misread names and
+  emails. Uploads are limited instead: no part of a PDF may unpack to more than 10 MB
+  (`MAX_PDF_UNPACKED` in `app/resumes/extraction.py`, tested).
 - **Headers:** the API sends `nosniff`, `DENY` framing, `no-referrer`, `no-store` and a
   `default-src 'none'` CSP on every response, including errors and 404s (tested). nginx sends
   the SPA's CSP. HSTS belongs at the TLS terminator (see DEPLOYMENT.md).
