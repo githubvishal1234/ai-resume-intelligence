@@ -1,26 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
 import { api } from "@/services/apiClient";
 
 const PHOTO = "/account/photo";
 const key = ["account", "photo"] as const;
 
-/** The signed-in user's photo as a Blob, or null when none is uploaded. */
-async function fetchPhoto(): Promise<Blob | null> {
+/** An object URL for the signed-in user's photo, or null when none is uploaded. */
+async function fetchPhoto(): Promise<string | null> {
   const response = await fetch(`/api/v1${PHOTO}`, { credentials: "include" });
   if (response.status === 204) return null; // no photo uploaded
   if (!response.ok) throw new Error("Could not load the photo.");
-  return response.blob();
+  return URL.createObjectURL(await response.blob());
 }
 
-/** An object URL for the user's photo (null when there is none), revoked when it changes. */
+/**
+ * The user's photo as an object URL (null when there is none). Every component shares the one in
+ * the query cache, so none may revoke it: a photo is small, and goes with the tab.
+ */
 export function useProfilePhoto() {
   const photo = useQuery({ queryKey: key, queryFn: fetchPhoto, staleTime: Infinity });
-  const url = useMemo(() => (photo.data ? URL.createObjectURL(photo.data) : null), [photo.data]);
-  useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url);
-  }, [url]);
-  return { url, isPending: photo.isPending };
+  return { url: photo.data ?? null, isPending: photo.isPending };
 }
 
 export function useUploadPhoto() {
