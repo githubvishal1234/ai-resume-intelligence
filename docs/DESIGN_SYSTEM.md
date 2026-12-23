@@ -58,6 +58,13 @@ changing values, not class names.
   through `useCountUp` (in `ScoreRing`); screen readers get the final value. Under
   `prefers-reduced-motion` every animation and transition is off and counts show their final
   value at once.
+- **The agents** (`components/tailor/AgentStage.tsx`): named cursors at work on the person's own
+  resume. While one is tailored they fill the wait, in the request's real order. When one is saved
+  in the quick builder they write it out in its template (about ten seconds at most, and "Get my
+  PDF" skips it from the start). While it is being typed, the Writer's cursor marks where the words
+  land in the live preview (`components/resume/LivePaper.tsx`), which on a phone has to be opened
+  first. They never claim work that isn't done: the Proofreader ticks only the points `bulletTips`
+  has nothing to say about. With reduced motion none of this runs.
 - **On dark panels:** on the Pro plan card and the Market Map's gap panel, primary buttons turn
   white and secondary ones outlined (child selectors in those components).
 

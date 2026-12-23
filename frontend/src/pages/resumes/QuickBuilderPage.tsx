@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Eye, EyeOff, Plus, SkipForward, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { ResumePaper } from "@/components/resume/ResumePaper";
+import { useNavigate, useNavigation, useSearchParams } from "react-router-dom";
+import { LivePaper } from "@/components/resume/LivePaper";
 import { TextBacked } from "@/components/resume/ResumeEditor";
 import { SectionOrderEditor } from "@/components/resume/SectionOrderEditor";
 import { TemplatePicker, type TemplateOption } from "@/components/resume/TemplatePicker";
 import { linesToList, listToLines, skillsToText, textToSkills } from "@/components/resume/editorText";
+import { AgentStage } from "@/components/tailor/AgentStage";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
@@ -48,6 +49,7 @@ const STEPS: { id: StepId; label: string; title: string; description: string }[]
 ];
 
 type Draft = { doc: ResumeDoc; template: string; title: string; step: number; skipped?: StepId[]; font?: string; skills?: SkillsStyle };
+type Saved = { id: string; doc: ResumeDoc; template: string; font: string; skills: SkillsStyle };
 
 const blankRole = (): Experience => ({ id: newId(), title: "", company: "", location: "", start_date: "", end_date: "", current: false, bullets: [] });
 const blankProject = (): Project => ({ id: newId(), name: "", url: "", description: "", technologies: [], bullets: [] });
@@ -59,25 +61,48 @@ export function QuickBuilderPage() {
   const session = useSession();
   const masters = useMasterSummary();
   const templates = useQuery({ queryKey: ["output", "templates"], queryFn: outputService.templates, staleTime: Infinity });
+  // Kept here because a save replaces the builder below (there is a new master, or a new version).
+  const [saved, setSaved] = useState<Saved | null>(null);
+  if (saved) return <WrittenOut saved={saved} />;
   if (masters.isPending || templates.isPending || session.isPending) return <PageLoading label="Loading the builder" />;
   if (masters.isError) return <ErrorState error={masters.error} onRetry={() => void masters.refetch()} />;
   if (templates.isError) return <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />;
   const userId = session.data?.user.id ?? "anonymous";
   // CV templates have their own builder; the quick builder makes resumes.
   const resumeTemplates = templates.data.filter((t) => (t.kind ?? "resume") === "resume");
-  if (masters.master) return <FromMaster id={masters.master.id} templates={resumeTemplates} userId={userId} />;
-  return <Builder templates={resumeTemplates} userId={userId} />;
+  if (masters.master) return <FromMaster id={masters.master.id} templates={resumeTemplates} userId={userId} onSaved={setSaved} />;
+  return <Builder templates={resumeTemplates} userId={userId} onSaved={setSaved} />;
 }
 
-function FromMaster({ id, templates, userId }: { id: string; templates: TemplateOption[]; userId: string }) {
+/** After saving: the agents write the resume out in its template, then its PDF page opens. */
+function WrittenOut({ saved: { id, doc, template, font, skills } }: { saved: Saved }) {
+  const navigate = useNavigate();
+  const leaving = useNavigation().state !== "idle"; // the user has clicked a page that is still loading
+  const photo = useProfilePhoto();
+  return (
+    <>
+      <PageHeader title="Quick Resume Builder" description="Your resume is saved. Its PDF is next." />
+      <AgentStage
+        before={doc}
+        design={{ template, font, skillsTable: skills === "table", photoUrl: photo.url }}
+        onFinish={() => {
+          if (!leaving) void navigate(`/builder?resume=${id}&template=${template}${font ? `&font=${font}` : ""}${skills ? `&skills=${skills}` : ""}`);
+        }}
+      />
+    </>
+  );
+}
+
+type BuilderProps = { templates: TemplateOption[]; userId: string; onSaved: (saved: Saved) => void };
+
+function FromMaster({ id, ...props }: BuilderProps & { id: string }) {
   const resume = useResume(id);
   if (resume.isPending) return <PageLoading label="Loading your resume" />;
   if (resume.isError) return <ErrorState error={resume.error} onRetry={() => void resume.refetch()} />;
-  return <Builder key={`${resume.data.id}:${resume.data.current_version}`} templates={templates} userId={userId} master={resume.data} />;
+  return <Builder key={`${resume.data.id}:${resume.data.current_version}`} {...props} master={resume.data} />;
 }
 
-function Builder({ templates, userId, master }: { templates: TemplateOption[]; userId: string; master?: ResumeDetail }) {
-  const navigate = useNavigate();
+function Builder({ templates, userId, onSaved, master }: BuilderProps & { master?: ResumeDetail }) {
   const draftKey = `quick-builder:${userId}`;
   const photo = useProfilePhoto();
   const [initial] = useState<Draft>(() => {
@@ -135,21 +160,22 @@ function Builder({ templates, userId, master }: { templates: TemplateOption[]; u
   const blank = isBlank(doc);
   // Until something is entered, previews show a clearly labelled sample instead of an empty page.
   const previewDoc = blank ? SAMPLE_RESUME : doc;
+  const previewKey = blank ? "sample" : "own"; // the Writer follows the user's words, not the sample's
   const previewNote = blank ? "Sample shown until you add your details." : "The downloaded PDF uses the same layout with embedded fonts.";
   const wide = current.id === "style";
   const name = doc.contact.full_name.trim();
-  const goPdf = (id: string) => navigate(`/builder?resume=${id}&template=${template}${font ? `&font=${font}` : ""}${skills ? `&skills=${skills}` : ""}`);
+  const done = (r: ResumeDetail) => onSaved({ id: r.id, doc: r.content, template, font, skills });
 
   const onSave = () => {
     if (master) {
       save.mutate(
         { baseVersion: master.current_version, content: doc, note: "Edited in the quick builder" },
-        { onSuccess: (r) => { allowLeave(); goPdf(r.id); } },
+        { onSuccess: (r) => { allowLeave(); done(r); } },
       );
     } else {
       create.mutate(
         { title: title.trim() || "Master resume", content: doc },
-        { onSuccess: (r) => { clearDraft(draftKey); goPdf(r.id); } },
+        { onSuccess: (r) => { clearDraft(draftKey); done(r); } },
       );
     }
   };
@@ -275,7 +301,7 @@ function Builder({ templates, userId, master }: { templates: TemplateOption[]; u
           </Card>
           {showPreview ? (
             <div className="mt-6 space-y-2 lg:hidden">
-              <ResumePaper doc={previewDoc} template={template} font={font} skillsTable={skills === "table"} photoUrl={photo.url} />
+              <LivePaper key={previewKey} doc={previewDoc} template={template} font={font} skillsTable={skills === "table"} photoUrl={photo.url} />
               <p className="text-body-sm text-on-surface-variant">{previewNote}</p>
             </div>
           ) : null}
@@ -287,7 +313,7 @@ function Builder({ templates, userId, master }: { templates: TemplateOption[]; u
               <p className="flex items-center gap-2 text-label-md font-semibold text-on-surface">
                 Live preview · {TEMPLATE_STYLES.find((t) => t.id === template)?.name ?? template}
               </p>
-              <ResumePaper doc={previewDoc} template={template} font={font} skillsTable={skills === "table"} photoUrl={photo.url} />
+              <LivePaper key={previewKey} doc={previewDoc} template={template} font={font} skillsTable={skills === "table"} photoUrl={photo.url} />
               <p className="text-body-sm text-on-surface-variant">{previewNote}</p>
             </div>
           </aside>

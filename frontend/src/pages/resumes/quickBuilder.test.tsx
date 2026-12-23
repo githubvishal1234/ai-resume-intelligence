@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
-import { mockApi, renderApp, SESSION } from "@/test/utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { emptyResume } from "@/services/resumeService";
+import { mockApi, renderApp, SESSION, USER } from "@/test/utils";
 
 const RESUME_ID = "11111111-1111-4111-8111-111111111111";
 const me = { path: "/auth/me", body: SESSION };
@@ -43,6 +44,7 @@ describe("Quick Resume Builder", () => {
     await user.type(screen.getByLabelText("Full name"), "Ada Lovelace");
     await user.type(screen.getByLabelText("Email"), "ada@example.com");
     expect(screen.getByRole("img", { name: "Preview in the Executive template" })).toHaveTextContent("Ada Lovelace");
+    expect(screen.getByText("Writer")).toBeInTheDocument(); // its cursor (see livePaper.test.tsx)
     await user.click(screen.getByRole("button", { name: "Next: Experience" }));
 
     // 3. Experience, with bullet tips
@@ -107,6 +109,47 @@ describe("Quick Resume Builder", () => {
 
     renderApp("/resumes/new");
     expect(await screen.findByLabelText("Full name")).toHaveValue("Ada Lovelace");
+  });
+
+  /** Saves a finished draft with motion on, which starts the agents' animation. */
+  const saveDraft = async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined }));
+    const blank = emptyResume();
+    const draft = { doc: { ...blank, contact: { ...blank.contact, ...SAVED.content.contact } }, template: "executive", title: "Master resume", step: 7 };
+    window.localStorage.setItem(`resume-intel:draft:quick-builder:${USER.id}`, JSON.stringify(draft));
+    const user = userEvent.setup();
+    const { content: _content, ...summary } = SAVED;
+    const api = mockApi([
+      me,
+      // As the server does: once it is saved, the list has a master, and the page would edit that.
+      { path: "/resumes", get body(): unknown { return api.calls.some((c) => c.method === "POST") ? [summary] : []; } },
+      { path: `/resumes/${RESUME_ID}`, body: SAVED },
+      { path: "/output/templates", body: TEMPLATES },
+      { method: "POST", path: "/resumes", body: SAVED },
+    ]);
+    const { router } = renderApp("/resumes/new");
+    await user.click(await screen.findByRole("button", { name: "Save and get my PDF" }));
+    return { api, router, user, stage: await screen.findByRole("region", { name: "Writing your resume" }) };
+  };
+
+  it("has the agents write out a saved resume before its PDF opens", async () => {
+    const { api, router, user, stage } = await saveDraft();
+    expect(stage).toHaveTextContent("Ada Lovelace");
+    await waitFor(() => expect(api.calls.filter((c) => c.method === "GET" && c.path === "/resumes")).toHaveLength(2));
+    await screen.findByText("Designer is setting up your template");
+    expect(stage).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Get my PDF" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/builder"));
+    expect(router.state.location.search).toBe(`?resume=${RESUME_ID}&template=executive`);
+  });
+
+  it("does not let the animation's end undo a page the user has clicked", async () => {
+    const { router } = await saveDraft();
+    act(() => void router.navigate("/pricing"));
+    expect(router.state.navigation.state).toBe("loading"); // its code is on the way
+    fireEvent.click(screen.getByRole("button", { name: "Get my PDF" })); // ends the animation there and then
+    await waitFor(() => expect(router.state.navigation.state).toBe("idle"));
+    expect(router.state.location.pathname).toBe("/pricing");
   });
 
   it("edits the existing master and saves a new version", async () => {

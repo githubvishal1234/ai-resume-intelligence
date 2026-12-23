@@ -55,6 +55,8 @@ function Bullets({ items }: { items: string[] }) {
  * (the PDF then simply has no photo).
  *
  * Memoized: the gallery shows dozens, and filtering must not redraw the ones that stay.
+ *
+ * `data-line` and `data-heading` are for the builder's agents (AgentStage), which write it out.
  */
 export const ResumePaper = memo(function ResumePaper({
   doc,
@@ -115,7 +117,7 @@ export const ResumePaper = memo(function ResumePaper({
   const contactParts = [c.email, c.phone, c.location, ...c.links].filter(Boolean);
   /** Details separated by bars; a line breaks between them, never inside one or before a bar. */
   const contactLine = (colour?: string) => (
-    <div style={{ overflow: "hidden", fontSize: pt(body - 0.5), color: colour ?? MUTED, marginTop: pt(2) }}>
+    <div data-line style={{ overflow: "hidden", fontSize: pt(body - 0.5), color: colour ?? MUTED, marginTop: pt(2) }}>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: t.center ? "center" : "flex-start", marginLeft: t.center ? undefined : "-1.2em" }}>
         {contactParts.map((x, i) => (
           <span key={i} style={{ display: "inline-flex", maxWidth: "100%", overflowWrap: "anywhere" }}>
@@ -175,7 +177,7 @@ export const ResumePaper = memo(function ResumePaper({
   );
 
   const section = (key: SectionKey, side: boolean): ReactNode => {
-    const h = <p style={heading(side)}>{HEADINGS[key]}</p>;
+    const h = <p data-heading={key} style={heading(side)}>{HEADINGS[key]}</p>;
     switch (key) {
       case "summary":
         return doc.summary ? (
@@ -303,7 +305,7 @@ export const ResumePaper = memo(function ResumePaper({
 
   const others = doc.other.map((o) => (
     <div key={o.id}>
-      <p style={heading(false)}>{o.heading || "Additional information"}</p>
+      <p data-heading="other" style={heading(false)}>{o.heading || "Additional information"}</p>
       <Bullets items={o.lines} />
     </div>
   ));
