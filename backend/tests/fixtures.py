@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+import zlib
 
 import docx
 from pypdf import PdfWriter
@@ -38,8 +39,10 @@ def _escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
-def make_pdf(text: str = SAMPLE_TEXT) -> bytes:
-    """A minimal valid one-page PDF whose text layer is `text`."""
+def make_pdf(text: str = SAMPLE_TEXT, char_table: bytes = b"") -> bytes:
+    """A minimal valid one-page PDF whose text layer is `text`.
+
+    `char_table`: the font's /ToUnicode table, stored compressed."""
     lines = text.splitlines()
     ops = ["BT", "/F1 10 Tf", "12 TL", "50 780 Td"]
     for line in lines:
@@ -54,6 +57,12 @@ def make_pdf(text: str = SAMPLE_TEXT) -> bytes:
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
         b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
     ]
+    if char_table:
+        packed = zlib.compress(char_table)
+        objects[3] = objects[3].replace(b" >>", b" /ToUnicode 6 0 R >>")
+        objects.append(
+            b"<< /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream" % (len(packed), packed)
+        )
     out = io.BytesIO()
     out.write(b"%PDF-1.4\n")
     offsets = []

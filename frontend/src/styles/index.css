@@ -388,7 +388,24 @@ dialog.drawer[open]::backdrop {
 }
 
 /* No motion when the user asks for less: rise-ins show immediately and marquees stop. */
-/* The resume page in the tailoring agent stage (components/tailor/AgentStage.tsx). */
+/* The agents' stage (components/tailor/AgentStage.tsx), no taller than the window has room for:
+   the app's header is above it and, on small screens, the tab bar below. */
+.agent-stage {
+  --room: calc(100dvh - 6rem);
+  height: max(22.5rem, min(40rem, var(--room)));
+}
+@media (width < 48rem) {
+  .agent-stage {
+    --room: calc(100dvh - 10rem);
+  }
+}
+/* On a phone a whole A4 page fits its width, so building needs no more height than that. */
+@media (width < 40rem) {
+  .agent-stage:has(.agent-paper) {
+    height: max(22.5rem, min(40rem, var(--room), (100vw - 4rem) * 1.4142 + 6rem));
+  }
+}
+/* The resume page on the stage while tailoring. */
 .agent-line {
   opacity: 0;
   transform: translateY(5px);
@@ -464,6 +481,27 @@ dialog.drawer[open]::backdrop {
 .agent-bullet[data-state="review"]::after {
   content: "!";
   color: #92400e;
+}
+/* The builder's stage writes the real template: a line shows once the Writer has reached it. */
+.agent-paper :is(p, li, tr, [data-line]):not([data-on]) {
+  opacity: 0;
+}
+/* A timeline entry's line comes with its first words. */
+.agent-paper div:not(:has([data-on])) {
+  border-color: transparent !important;
+}
+.agent-paper li {
+  position: relative;
+}
+.agent-paper li[data-state="ok"]::after {
+  content: "\2713";
+  position: absolute;
+  top: 0;
+  right: -1.4em;
+  color: #0f6e56;
+  font-weight: 700;
+  text-indent: 0;
+  animation: var(--animate-pop);
 }
 
 @media (prefers-reduced-motion: reduce) {

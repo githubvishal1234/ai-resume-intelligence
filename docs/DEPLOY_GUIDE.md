@@ -270,3 +270,10 @@ The app is complete and in production shape; these are the open items, most impo
     what you find: `--ignore-vuln` and its comment in `.github/workflows/ci.yml`, the
     `ImageMath` ban and its `TID251` rule in `backend/pyproject.toml`, the note in
     `docs/SECURITY.md`, and this item.
+16. It also skips one pypdf flaw (CVE-2026-150312). pypdf 7.2.0 fixes it, but every release from
+    there to 7.4.2 joins a large name to the line below it (github.com/py-pdf/pypdf/issues/4568),
+    so resumes would import with no name and a wrong email. The app limits uploads instead. Once
+    that issue is fixed, raise pypdf in `backend/requirements.lock` and run the tests:
+    `test_an_exported_pdf_imports_back_the_same` fails if it isn't. Then search for
+    `CVE-2026-150312` and remove `--ignore-vuln GHSA-vxwm-8m4v-3m2w` with its comment, the note in
+    `docs/SECURITY.md`, and this item. Keep `MAX_PDF_UNPACKED`: it is a good limit anyway.

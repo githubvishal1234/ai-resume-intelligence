@@ -369,10 +369,13 @@ def test_a_long_contact_line_never_ends_in_a_separator() -> None:
 
 
 @pytest.mark.parametrize("template", ["classic", "engineer", "graduate", "split-navy"])
-def test_an_exported_pdf_imports_back_with_the_same_roles(template: str) -> None:
+def test_an_exported_pdf_imports_back_the_same(template: str) -> None:
     content = parse_resume(SAMPLE_TEXT).content
     text = extract_text("r.pdf", render_pdf(content, TEMPLATES[template]), 10**7).text
     again = parse_resume(text).content
+    # pypdf 7.2.0 to 7.4.2 join a large name to the line below it, which loses both.
+    who = lambda c: (c.contact.full_name, c.contact.email)  # noqa: E731
+    assert who(again) == who(content)
     key = lambda e: (e.title, e.company, e.start_date, e.current, len(e.bullets))  # noqa: E731
     assert [key(e) for e in again.experience] == [key(e) for e in content.experience]
     assert [s.name for s in again.skills] == [s.name for s in content.skills]
