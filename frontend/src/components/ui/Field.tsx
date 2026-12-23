@@ -1,5 +1,9 @@
+import { Eye, EyeOff } from "lucide-react";
 import {
+  useEffect,
   useId,
+  useRef,
+  useState,
   type InputHTMLAttributes,
   type ReactNode,
   type Ref,
@@ -41,12 +45,45 @@ export function Field({ label, hint, error, children }: FieldShell) {
 
 type InputProps = InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; ref?: Ref<HTMLInputElement> };
 export function Input({ invalid, className, ...rest }: InputProps) {
+  const props = {
+    ...rest,
+    "aria-invalid": invalid || undefined,
+    className: cn(CONTROL, "h-10", invalid ? "border-critical" : "border-hairline", className),
+  };
+  return rest.type === "password" ? <PasswordInput {...props} /> : <input {...props} />;
+}
+
+/** What every password `Input` is: the box, and a button to read what was typed. */
+function PasswordInput({ className, ...rest }: InputProps) {
+  const [shown, setShown] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // Hidden again when the form is sent, so the browser never keeps it as ordinary typed text.
+  useEffect(() => {
+    const form = box.current!.closest("form");
+    const hide = () => setShown(false);
+    form?.addEventListener("submit", hide);
+    return () => form?.removeEventListener("submit", hide);
+  }, []);
+  const Icon = shown ? EyeOff : Eye;
   return (
-    <input
-      {...rest}
-      aria-invalid={invalid || undefined}
-      className={cn(CONTROL, "h-10", invalid ? "border-critical" : "border-hairline", className)}
-    />
+    <div ref={box} className="relative">
+      <input
+        {...rest}
+        type={shown ? "text" : "password"}
+        spellCheck={false} // some spell checkers send what they read to a server
+        autoCapitalize="none"
+        className={cn(className, "pr-11 [&::-ms-reveal]:hidden")} // Edge adds an eye of its own
+      />
+      <button
+        type="button"
+        aria-label={shown ? "Hide password" : "Show password"}
+        onMouseDown={(event) => event.preventDefault()} // the cursor stays in the box
+        onClick={() => setShown(!shown)}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-control text-on-surface-variant hover:text-on-surface"
+      >
+        <Icon className="size-4" aria-hidden />
+      </button>
+    </div>
   );
 }
 

@@ -78,7 +78,7 @@ Scores below 60 are **critical** (red), 60–79 **warning** (amber), and 80 or a
 |---|---|
 | `Button` / `ButtonLink` | `primary`, `secondary`, `destructive` and `ghost` variants. `disabledReason` keeps the button focusable and exposes why it is disabled. |
 | `Card`, `CardHeader` | The section container |
-| `Field`, `Input`, `Textarea` | Label, hint and error wiring through `aria-describedby` |
+| `Field`, `Input`, `Textarea` | Label, hint and error wiring through `aria-describedby`. A password `Input` has a show/hide button; it hides again when the form is sent. |
 | `Notice` | info / warning / critical / success. Warning and critical use `role="alert"`. |
 | `Pill` | Status and keyword tokens (11px; `mono` only for code-like readouts) |
 | `ScoreRing`, `ScoreBar` | Accessible gauges (`role="img"` / `role="meter"`). The ring counts up, the bar fills in. |

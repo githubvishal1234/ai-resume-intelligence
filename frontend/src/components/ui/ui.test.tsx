@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { NavList, NavRow } from "@/components/layout/NavList";
 import { Button } from "./Button";
+import { Field, Input } from "./Field";
 import { ScoreBar, ScoreRing } from "./Score";
 import { Tabs } from "./Tabs";
 
@@ -22,6 +23,31 @@ describe("Button", () => {
     expect(onClick).not.toHaveBeenCalled();
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).toHaveAttribute("title", "Needs an AI provider.");
+  });
+});
+
+describe("a password Input", () => {
+  it("shows the password on request and hides it again when the form is sent", async () => {
+    const send = vi.fn((event: React.FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={send}>
+        <Field label="Password">{({ id }) => <Input id={id} type="password" />}</Field>
+        <button>Sign in</button>
+      </form>,
+    );
+    const box = screen.getByLabelText("Password");
+    await userEvent.type(box, "correct-horse");
+    await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(box).toHaveAttribute("type", "text");
+    expect(box).toHaveAttribute("spellcheck", "false");
+    expect(box).toHaveFocus();
+    await userEvent.keyboard("-battery");
+    expect(box).toHaveValue("correct-horse-battery");
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Hide password" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(send).toHaveBeenCalledOnce();
+    expect(box).toHaveAttribute("type", "password");
   });
 });
 
