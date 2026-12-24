@@ -12,6 +12,8 @@ from app.auth.deps import CurrentAuth
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.interview.schemas import (
+    AskIn,
+    AskOut,
     CreatePrepIn,
     FeedbackOut,
     PracticeAnswerOut,
@@ -72,7 +74,7 @@ def _prep_summary(
         resume_title=names.resumes.get(prep.resume_id) if prep.resume_id else None,
         resume_version=prep.resume_version,
         method_version=prep.method_version,
-        question_count=len(prep.questions),
+        question_count=len(service.questions(prep)),
         session_count=len(prep.sessions),
         created_at=prep.created_at,
     )
@@ -200,6 +202,14 @@ def evaluate_answer(
     session_id: uuid.UUID, question_id: QuestionId, service: Service
 ) -> PracticeSessionOut:
     return _session(service, service.evaluate(session_id, question_id))
+
+
+@router.post("/sessions/{session_id}/answers/{question_id}/ask", response_model=AskOut)
+def ask_interviewer(
+    session_id: uuid.UUID, question_id: QuestionId, body: AskIn, service: Service
+) -> AskOut:
+    reply, check = service.ask(session_id, question_id, body)
+    return AskOut(reply=reply, check=check)
 
 
 @router.post("/sessions/{session_id}/complete", response_model=PracticeSessionOut)

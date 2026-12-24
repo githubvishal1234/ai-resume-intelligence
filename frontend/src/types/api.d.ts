@@ -1976,6 +1976,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/interview/sessions/{session_id}/answers/{question_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Interviewer */
+        post: operations["ask_interviewer_api_v1_interview_sessions__session_id__answers__question_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interview/sessions/{session_id}/complete": {
         parameters: {
             query?: never;
@@ -2761,6 +2778,33 @@ export interface components {
         ApplyAnswers: {
             /** Items */
             items?: components["schemas"]["ApplyAnswer"][];
+        };
+        /** AskIn */
+        AskIn: {
+            /** Message */
+            message: string;
+            /**
+             * Draft
+             * @description The answer, if not saved yet.
+             * @default
+             */
+            draft: string;
+            /**
+             * Follow Up
+             * @description Her follow-up, if asked.
+             * @default
+             */
+            follow_up: string;
+        };
+        /** AskOut */
+        AskOut: {
+            /** Reply */
+            reply: string;
+            /**
+             * Check
+             * @description Numbers in the reply that are in neither the resume nor the user's words.
+             */
+            check: string[];
         };
         /** AtsCheck */
         AtsCheck: {
@@ -3595,6 +3639,11 @@ export interface components {
             strengths?: string[];
             /** Improvements */
             improvements?: string[];
+            /**
+             * Follow Up
+             * @default
+             */
+            follow_up: string;
             /** Source */
             source: string;
         };
@@ -4563,7 +4612,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "opening" | "experience" | "technical" | "gap" | "role" | "behavioral";
+            category: "opening" | "experience" | "technical" | "gap" | "role" | "behavioral" | "hr";
             /** Text */
             text: string;
             /** Why */
@@ -9780,6 +9829,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PracticeSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_interviewer_api_v1_interview_sessions__session_id__answers__question_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"];
                 };
             };
             /** @description Validation Error */

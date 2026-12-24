@@ -11,9 +11,12 @@ from fastapi.testclient import TestClient
 from app.ai.provider import LLMCapabilities, LLMMessage, LLMProvider, LLMUsage, StructuredResult
 from app.ai.registry import register_provider, unregister_provider
 from app.core.config import Settings, get_settings
-from app.interview.questions import build_questions
+from app.interview.coach import Reply, ask_coach
+from app.interview.questions import HR_QUESTIONS, build_questions
+from app.interview.service import InterviewService
 from app.jobs.analyzer import analyze_job
 from app.matching.matcher import match
+from app.models import InterviewPrep
 from app.resumes.parser import parse_resume
 from tests.conftest import login_as
 from tests.fixtures import SAMPLE_TEXT
@@ -56,7 +59,7 @@ def _start(client: TestClient, prep: dict[str, Any], **body: Any) -> dict[str, A
 def test_questions_cover_every_source_and_quote_only_the_resume() -> None:
     resume, questions = _questions()
     categories = {q.category for q in questions}
-    assert categories == {"opening", "experience", "technical", "gap", "role", "behavioral"}
+    assert categories == {"opening", "experience", "technical", "gap", "role", "behavioral", "hr"}
     resume_text = str(resume.model_dump())
     for q in questions:
         assert q.why and q.tips
@@ -74,10 +77,41 @@ def test_question_ids_are_stable_and_unique() -> None:
     assert len({q.id for q in first}) == len(first)
 
 
+def test_sets_built_before_the_hr_questions_get_them_too() -> None:
+    old = [q for q in _questions()[1] if q.category != "hr"]
+    prep = InterviewPrep(questions=[q.model_dump(mode="json") for q in old])
+    questions = InterviewService.questions(None, prep)  # type: ignore[arg-type]
+    assert questions == [*old, *HR_QUESTIONS]
+
+
+def test_ananya_uses_the_resume_and_reports_numbers_it_does_not_have(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resume, questions = _questions()
+    question = next(q for q in questions if q.category == "hr")
+    says = (
+        "Say you cut latency by forty percent, then sales rose 75% in three steps after 5 years on "
+        "Java 17.0.2, with thirty-five people. Ask for nine lakh."
+    )
+    monkeypatch.setattr(_FakeCoach, "reply", says)
+    reply, check = ask_coach(
+        "How do I answer this?", question, "", resume, JD, _FakeCoach(), "How did you measure it?"
+    )
+    assert reply == says
+    # 40% is in the resume, 3 is only how people talk, and 5 years is what the job asks for.
+    assert "5+ years" in JD
+    assert check == ["75", "5", "17.0.2", "35", "9"]
+    system, *data = _FakeCoach.seen
+    assert "Ananya" in system.content and "How do I answer this?" not in system.content
+    assert any("Priya Raman" in m.content for m in data)
+    assert any("How did you measure it?" in m.content for m in data)
+    assert data[-1].content.endswith("How do I answer this?")
+
+
 # ---- API -------------------------------------------------------------------------------
 def test_prep_uses_master_and_lists(user_client: TestClient) -> None:
     prep = _prep(user_client)
-    assert prep["method_version"] == "interview-rules-v1"
+    assert prep["method_version"] == "interview-rules-v2"
     assert prep["resume_version"] == 1 and prep["company"] == "Acme"
     assert prep["question_count"] == len(prep["questions"]) > 5
     listed = user_client.get(f"{API}/preps").json()
@@ -146,6 +180,7 @@ def test_evaluation_needs_an_ai_provider(user_client: TestClient) -> None:
 class _FakeCoach(LLMProvider):
     name = "fake"
     seen: list[LLMMessage] = []
+    reply = "Name one real weakness, then what you do about it."
 
     @property
     def model(self) -> str:
@@ -157,7 +192,16 @@ class _FakeCoach(LLMProvider):
 
     def generate_structured(self, schema, messages, *, max_output_tokens=None):  # type: ignore[no-untyped-def]
         _FakeCoach.seen = messages
-        parsed = schema(score=3, strengths=["Clear structure."], improvements=["Add the result."])
+        parsed = (
+            Reply(reply=_FakeCoach.reply)
+            if schema is Reply
+            else schema(
+                score=3,
+                strengths=["Clear structure."],
+                improvements=["Add the result."],
+                follow_up="What was the result?",
+            )
+        )
         return StructuredResult(
             parsed=parsed, usage=LLMUsage(), provider="fake", model="fake-1", latency_ms=1.0
         )
@@ -188,6 +232,7 @@ def test_evaluation_with_a_provider_keeps_the_answer_out_of_the_system_prompt(
         "score": 3,
         "strengths": ["Clear structure."],
         "improvements": ["Add the result."],
+        "follow_up": "What was the result?",
         "source": "fake (fake-1)",
     }
     system = [m for m in _FakeCoach.seen if m.role == "system"]
@@ -196,6 +241,46 @@ def test_evaluation_with_a_provider_keeps_the_answer_out_of_the_system_prompt(
     # Changing the answer clears feedback that described the old one.
     changed = user_client.put(url, json={"answer": "A different answer."}).json()
     assert changed["answers"][0]["feedback"] is None
+
+
+def test_feedback_comes_with_what_was_saved_meanwhile(
+    user_client: TestClient, fake_ai: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prep = _prep(user_client)
+    session = _start(user_client, prep)
+    first, second = (q["id"] for q in session["questions"][:2])
+    url = f"{API}/sessions/{session['id']}/answers"
+    user_client.put(f"{url}/{first}", json={"answer": "One."})
+    evaluate = _FakeCoach.generate_structured
+
+    def slow(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        # The user goes on to the next question while the AI is reading.
+        assert user_client.put(f"{url}/{second}", json={"answer": "Two."}).status_code == 200
+        return evaluate(self, *args, **kwargs)
+
+    monkeypatch.setattr(_FakeCoach, "generate_structured", slow)
+    body = user_client.post(f"{url}/{first}/evaluate").json()
+    assert {a["question_id"]: a["answer"] for a in body["answers"]} == {
+        first: "One.",
+        second: "Two.",
+    }
+
+
+def test_asking_ananya_stores_nothing(user_client: TestClient, fake_ai: None) -> None:
+    prep = _prep(user_client)
+    session = _start(user_client, prep)
+    hr = next(q for q in session["questions"] if q["category"] == "hr")
+    url = f"{API}/sessions/{session['id']}/answers/{hr['id']}/ask"
+    response = user_client.post(
+        url, json={"message": "How should I answer this?", "draft": "My unsaved words."}
+    )
+    assert response.status_code == 200, response.text
+    assert any("My unsaved words." in m.content for m in _FakeCoach.seen)
+    assert response.json() == {"reply": _FakeCoach.reply, "check": []}
+    assert user_client.get(f"{API}/sessions/{session['id']}").json()["answers"] == []
+    assert user_client.post(url, json={"message": ""}).status_code == 422
+    user_client.post(f"{API}/sessions/{session['id']}/complete")
+    assert user_client.post(url, json={"message": "And now?"}).status_code == 409
 
 
 def test_other_users_cannot_see_or_use_preps(app: FastAPI, user_client: TestClient) -> None:
@@ -211,6 +296,7 @@ def test_other_users_cannot_see_or_use_preps(app: FastAPI, user_client: TestClie
         other.get(f"{API}/sessions/{session['id']}"),
         other.put(f"{API}/sessions/{session['id']}/answers/{qid}", json={"answer": "x"}),
         other.post(f"{API}/sessions/{session['id']}/answers/{qid}/evaluate"),
+        other.post(f"{API}/sessions/{session['id']}/answers/{qid}/ask", json={"message": "x"}),
         other.post(f"{API}/sessions/{session['id']}/complete"),
         other.post(f"{API}/preps", json={"job_id": job_id}),
     ]
