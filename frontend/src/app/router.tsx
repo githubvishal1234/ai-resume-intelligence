@@ -146,6 +146,7 @@ export const routes: RouteObject[] = [
           { path: "/interview", ...page(() => import("@/pages/interview/InterviewPages"), "InterviewIndexPage") },
           { path: "/interview/:prepId", ...page(() => import("@/pages/interview/InterviewPages"), "PrepPage") },
           { path: "/interview/sessions/:sessionId", ...page(() => import("@/pages/interview/InterviewPages"), "PracticePage") },
+          { path: "/interview/sessions/:sessionId/live", ...page(() => import("@/pages/interview/LiveInterviewPage"), "LiveInterviewPage") },
           { path: "*", element: <NotFoundPage /> },
         ],
       },

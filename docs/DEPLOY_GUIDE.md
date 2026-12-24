@@ -277,3 +277,6 @@ The app is complete and in production shape; these are the open items, most impo
     `test_an_exported_pdf_imports_back_the_same` fails if it isn't. Then search for
     `CVE-2026-150312` and remove `--ignore-vuln GHSA-vxwm-8m4v-3m2w` with its comment, the note in
     `docs/SECURITY.md`, and this item. Keep `MAX_PDF_UNPACKED`: it is a good limit anyway.
+17. The spoken interview needs HTTPS: browsers only allow the microphone there (and on localhost).
+    The privacy page (item 1) should say that the user's browser may send their voice, and what
+    Ananya says, to its maker (such as Google or Microsoft).
