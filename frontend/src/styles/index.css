@@ -504,6 +504,27 @@ dialog.drawer[open]::backdrop {
   animation: var(--animate-pop);
 }
 
+/* The spoken interview: she stays in view beside the desk, or above it where the window is tall
+   enough for both. In a short, narrow one (a phone on its side) she scrolls away. */
+.interview-desk {
+  scroll-margin-top: 5rem;
+}
+@media (width >= 64rem) or (height >= 36rem) {
+  .interview-call {
+    position: sticky;
+    top: 4rem;
+  }
+}
+@media (width < 64rem) and (height >= 36rem) {
+  /* On the page, not on its parts: a text box scrolls to its cursor, which can't have a margin. */
+  html:has(.interview-call) {
+    scroll-padding-top: calc(min(56.25vw, 55dvh) + 4rem);
+  }
+  .interview-desk {
+    scroll-margin-top: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

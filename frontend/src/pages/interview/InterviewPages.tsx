@@ -1,7 +1,8 @@
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
-import { ChevronLeft, ChevronRight, MessagesSquare, Play, Sparkles, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessagesSquare, Play, Sparkles, Trash2, Video } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { INTERVIEWER } from "@/components/interview/Interviewer";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Select, Textarea } from "@/components/ui/Field";
@@ -24,6 +25,7 @@ import {
 import { useDeleteControls } from "@/hooks/useDeleteControls";
 import { useJobList } from "@/hooks/useJobs";
 import { useMasterSummary, useResumeList } from "@/hooks/useResumes";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { cn } from "@/lib/cn";
 import {
   CATEGORY_LABEL,
@@ -33,6 +35,7 @@ import {
   type PracticeSessionSummary,
   type PrepDetail,
   type Question,
+  type QuestionCategory,
 } from "@/services/interviewService";
 import { MatchingStories } from "@/pages/stories/MatchingStories";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
@@ -51,7 +54,7 @@ export function InterviewIndexPage() {
     <div>
       <PageHeader
         title="Interview Prep"
-        description="Questions built from a job's requirements, your resume's evidence and your skill gaps, with a place to practice your answers."
+        description={`Questions built from a job's requirements, your resume's evidence and your skill gaps. Practice them in writing, or out loud with ${INTERVIEWER.name}, your AI interviewer.`}
       />
       {!master ? (
         <EmptyState
@@ -151,8 +154,8 @@ export function PrepPage() {
   if (prep.isPending) return <PageLoading label="Loading questions" />;
   if (prep.isError) return <ErrorState error={prep.error} onRetry={() => void prep.refetch()} />;
   const p = prep.data;
-  const begin = (ids: string[] | null) =>
-    start.mutate(ids, { onSuccess: (s) => navigate(`/interview/sessions/${s.id}`) });
+  const begin = (ids: string[] | null, live = "") =>
+    start.mutate(ids, { onSuccess: (s) => navigate(`/interview/sessions/${s.id}${live}`) });
   const toggle = (qid: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -188,6 +191,12 @@ export function PrepPage() {
           <ApiErrorText error={start.error} />
         </Notice>
       ) : null}
+      <LiveCard
+        questions={p.questions}
+        selected={p.questions.filter((q) => selected.has(q.id))}
+        busy={start.isPending}
+        onBegin={(ids) => begin(ids, "/live")}
+      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
           {CATEGORY_ORDER.map((category) => {
@@ -216,6 +225,47 @@ export function PrepPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** A full round: the mix of a real first interview, different each time. */
+const ROUND: Partial<Record<QuestionCategory, number>> = { opening: 1, experience: 1, technical: 2, gap: 1, behavioral: 1, hr: 2 };
+
+function pickRound(questions: Question[]): string[] {
+  return CATEGORY_ORDER.flatMap((category) =>
+    questions
+      .filter((q) => q.category === category)
+      .map((q) => ({ id: q.id, order: Math.random() }))
+      .sort((a, b) => a.order - b.order)
+      .slice(0, ROUND[category] ?? 0)
+      .map((q) => q.id),
+  );
+}
+
+/** The way into a spoken interview: a full round, only HR's questions, or the ticked ones. */
+function LiveCard({ questions, selected, busy, onBegin }: {
+  questions: Question[];
+  selected: Question[];
+  busy: boolean;
+  onBegin: (ids: string[]) => void;
+}) {
+  const id = useId();
+  const hr = questions.filter((q) => q.category === "hr").map((q) => q.id);
+  return (
+    <Card padded={false} aria-labelledby={`${id}-t`} className="mb-6 overflow-hidden sm:flex">
+      <img src={INTERVIEWER.portrait} alt="" className="aspect-video w-full object-cover sm:aspect-auto sm:w-64 sm:shrink-0" />
+      <div className="min-w-0 flex-1 p-5 sm:p-6">
+        <h2 id={`${id}-t`} className="font-display text-headline-sm text-on-surface">Talk it through with {INTERVIEWER.name}</h2>
+        <p className="mt-1 text-body-md text-on-surface-variant">
+          She asks the questions out loud, listens to your answers, and shows you how to answer better. She is an AI interviewer, not a real person.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button disabled={busy} icon={<Video className="size-4" aria-hidden />} onClick={() => onBegin(pickRound(questions))}>Start interview</Button>
+          {hr.length ? <Button variant="secondary" disabled={busy} onClick={() => onBegin(hr)}>HR questions only ({hr.length})</Button> : null}
+          {selected.length ? <Button variant="secondary" disabled={busy} onClick={() => onBegin(selected.map((q) => q.id))}>Ticked questions ({selected.length})</Button> : null}
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -378,6 +428,7 @@ export function PracticePage() {
   const { sessionId = "" } = useParams();
   const session = usePracticeSession(sessionId);
   const [index, setIndex] = useState(0);
+  const [unsaved, setUnsaved] = useState(false);
   if (session.isPending) return <PageLoading label="Loading practice session" />;
   if (session.isError) return <ErrorState error={session.error} onRetry={() => void session.refetch()} />;
   const s = session.data;
@@ -404,6 +455,9 @@ export function PracticePage() {
                     {a?.self_rating ? <Pill>Your rating {a.self_rating}/5</Pill> : null}
                     {a?.feedback ? <Pill tone="brand">Coach score {a.feedback.score}/5</Pill> : null}
                   </div>
+                  <FeedbackList title="Strengths" items={a?.feedback?.strengths ?? []} />
+                  <FeedbackList title="To improve" items={a?.feedback?.improvements ?? []} />
+                  <FeedbackList title="They might ask next" items={a?.feedback?.follow_up ? [a.feedback.follow_up] : []} />
                   {a?.notes ? <p className="mt-2 text-body-sm text-on-surface-variant">Notes: {a.notes}</p> : null}
                 </Card>
               </li>
@@ -419,7 +473,12 @@ export function PracticePage() {
   if (!question) return <ErrorState error={new Error("This session has no questions.")} />;
   return (
     <div className="max-w-3xl">
-      <PageHeader title={`Practice: ${s.job_title}`} description={sessionLine(s)} back={back} />
+      <PageHeader
+        title={`Practice: ${s.job_title}`}
+        description={sessionLine(s)}
+        back={back}
+        actions={<ButtonLink to={`/interview/sessions/${s.id}/live`}>Talk to {INTERVIEWER.name} instead</ButtonLink>}
+      />
       <ol aria-label="Questions" className="mb-4 flex flex-wrap gap-1.5">
         {s.questions.map((q, i) => {
           const answered = s.answers.some((a) => a.question_id === q.id && a.answer);
@@ -427,7 +486,9 @@ export function PracticePage() {
             <li key={q.id}>
               <button
                 type="button"
-                onClick={() => setIndex(i)}
+                onClick={() => {
+                  if (!unsaved || window.confirm("You have unsaved changes. Leave this question without saving?")) setIndex(i);
+                }}
                 aria-current={i === current ? "step" : undefined}
                 aria-label={`Question ${i + 1}${answered ? ", answered" : ""}`}
                 className={cn(
@@ -451,6 +512,7 @@ export function PracticePage() {
         question={question}
         position={current}
         onMove={(to) => setIndex(Math.max(0, Math.min(to, s.questions.length - 1)))}
+        onUnsaved={setUnsaved}
       />
     </div>
   );
@@ -469,11 +531,13 @@ function AnswerCard({
   question: q,
   position,
   onMove,
+  onUnsaved,
 }: {
   session: PracticeSession;
   question: Question;
   position: number;
   onMove: (to: number) => void;
+  onUnsaved: (unsaved: boolean) => void;
 }) {
   const id = useId();
   const saved = s.answers.find((a) => a.question_id === q.id);
@@ -488,14 +552,11 @@ function AnswerCard({
   const last = position === s.questions.length - 1;
   const dirty = answer.trim() !== (saved?.answer ?? "") || rating !== (saved?.self_rating ?? null) || notes.trim() !== (saved?.notes ?? "");
 
+  useUnsavedGuard(dirty);
   useEffect(() => {
-    // Warn before closing the tab with an answer that has not been saved yet.
-    const before = (e: BeforeUnloadEvent) => {
-      if (dirty) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", before);
-    return () => window.removeEventListener("beforeunload", before);
-  }, [dirty]);
+    onUnsaved(dirty);
+    return () => onUnsaved(false);
+  }, [dirty, onUnsaved]);
 
   const persist = async () => {
     if (dirty) await save.mutateAsync({ questionId: q.id, input: { answer, self_rating: rating, notes } });
@@ -563,6 +624,7 @@ function AnswerCard({
           </p>
           <FeedbackList title="Strengths" items={saved.feedback.strengths ?? []} />
           <FeedbackList title="To improve" items={saved.feedback.improvements ?? []} />
+          <FeedbackList title="They might ask next" items={saved.feedback.follow_up ? [saved.feedback.follow_up] : []} />
         </div>
       ) : null}
       {failure ? (

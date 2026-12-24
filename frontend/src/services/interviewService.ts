@@ -10,6 +10,7 @@ export type PracticeSessionSummary = S["PracticeSessionSummaryOut"];
 export type PrepDetail = Omit<S["PrepDetailOut"], "questions"> & { questions: Question[] };
 export type PracticeAnswer = S["PracticeAnswerOut"];
 export type PracticeSession = Omit<S["PracticeSessionOut"], "questions"> & { questions: Question[] };
+export type CoachReply = S["AskOut"];
 export type AnswerInput = { answer: string; self_rating: number | null; notes: string };
 
 export const CATEGORY_LABEL: Record<QuestionCategory, string> = {
@@ -19,9 +20,10 @@ export const CATEGORY_LABEL: Record<QuestionCategory, string> = {
   gap: "Skill gaps",
   role: "The role",
   behavioral: "Behavioral",
+  hr: "HR questions",
 };
 
-export const CATEGORY_ORDER: QuestionCategory[] = ["opening", "experience", "technical", "gap", "role", "behavioral"];
+export const CATEGORY_ORDER: QuestionCategory[] = ["opening", "experience", "technical", "gap", "role", "behavioral", "hr"];
 
 function question(q: S["Question"]): Question {
   return { ...q, requirement_ids: q.requirement_ids ?? [], evidence: q.evidence ?? [], tips: q.tips ?? [] };
@@ -44,5 +46,7 @@ export const interviewService = {
     session(await api.put<S["PracticeSessionOut"]>(`/interview/sessions/${id}/answers/${questionId}`, input)),
   evaluate: async (id: string, questionId: string) =>
     session(await api.post<S["PracticeSessionOut"]>(`/interview/sessions/${id}/answers/${questionId}/evaluate`)),
+  ask: (id: string, questionId: string, message: string, draft: string, followUp: string) =>
+    api.post<CoachReply>(`/interview/sessions/${id}/answers/${questionId}/ask`, { message, draft, follow_up: followUp }),
   complete: async (id: string) => session(await api.post<S["PracticeSessionOut"]>(`/interview/sessions/${id}/complete`)),
 };
