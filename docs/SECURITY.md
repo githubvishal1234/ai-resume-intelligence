@@ -149,6 +149,12 @@
 - **Headers:** the API sends `nosniff`, `DENY` framing, `no-referrer`, `no-store` and a
   `default-src 'none'` CSP on every response, including errors and 404s (tested). nginx sends
   the SPA's CSP. HSTS belongs at the TLS terminator (see DEPLOYMENT.md).
+- **Spoken interviews:** the browser turns the user's speech into text, and Ananya's words into
+  speech. Most browsers do both with their maker's online service (such as Google's or Microsoft's),
+  so the sound of an answer goes there, and so does what she says, which can include facts from the
+  resume. The start screen says so. Our server only ever gets the text of an answer, and what is
+  asked of Ananya is not stored. If a `Permissions-Policy` header is ever added, it must allow
+  `microphone=(self)`.
 - **Still open, by decision:** the in-process rate limiter (single-process limit), the
   register enumeration trade-off, and the in-process file extraction described above.
 

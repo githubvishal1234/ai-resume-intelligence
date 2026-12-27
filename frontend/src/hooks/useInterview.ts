@@ -100,6 +100,14 @@ export function useEvaluateAnswer(sessionId: string) {
   });
 }
 
+/** A question to the interviewer. Nothing is stored, so nothing is refreshed. */
+export function useAskInterviewer(sessionId: string) {
+  return useMutation({
+    mutationFn: ({ questionId, message, draft, followUp }: { questionId: string; message: string; draft: string; followUp: string }) =>
+      interviewService.ask(sessionId, questionId, message, draft, followUp),
+  });
+}
+
 export function useCompletePractice(sessionId: string) {
   const settle = useSettleSession();
   return useMutation({ mutationFn: () => interviewService.complete(sessionId), onSuccess: settle });

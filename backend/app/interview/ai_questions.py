@@ -53,7 +53,7 @@ class AiQuestions(BaseModel):
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 
-def _numbers(text: str) -> set[str]:
+def numbers_in(text: str) -> set[str]:
     return {n.replace(",", "") for n in _NUMBER.findall(text)}
 
 
@@ -85,7 +85,7 @@ def ai_questions(
         ],
         max_output_tokens=2500,
     )
-    known_numbers = _numbers(master_text(resume)) | _numbers(job_text)
+    known_numbers = numbers_in(master_text(resume)) | numbers_in(job_text)
     valid_ids = {r.id for r in job.requirements}
     seen = {_qid(q.text) for q in existing}
     questions: list[Question] = []
@@ -93,7 +93,7 @@ def ai_questions(
         qid = _qid(q.text)
         tips = [t.strip() for t in q.tips if t.strip()]
         said = " ".join([q.text, q.why, *tips])
-        if qid in seen or not _numbers(said) <= known_numbers:
+        if qid in seen or not numbers_in(said) <= known_numbers:
             continue
         seen.add(qid)
         questions.append(

@@ -1,9 +1,10 @@
-"""Deterministic interview question bank (`interview-rules-v1`).
+"""Deterministic interview question bank (`interview-rules-v2`).
 
 Questions come from three sources, and each one says why it was asked:
 - the job's requirements and responsibilities,
 - the resume's evidence for them (pointing at resume entity ids, as matching does),
 - the skill gaps, so the user can prepare an honest answer.
+The behavioral and HR questions most interviews share follow, with how to answer them.
 
 Nothing here invents facts about the user: evidence is quoted from the resume, and gap
 questions advise against claiming experience the resume does not show.
@@ -20,9 +21,9 @@ from app.jobs.analyzer import JobAnalysis
 from app.matching.matcher import EvidenceRef, MatchResult
 from app.resumes.content import ResumeContent
 
-METHOD_VERSION = "interview-rules-v1"
+METHOD_VERSION = "interview-rules-v2"  # v2: the HR questions
 
-Category = Literal["opening", "experience", "technical", "gap", "role", "behavioral"]
+Category = Literal["opening", "experience", "technical", "gap", "role", "behavioral", "hr"]
 
 CATEGORY_ORDER: tuple[Category, ...] = (
     "opening",
@@ -31,6 +32,7 @@ CATEGORY_ORDER: tuple[Category, ...] = (
     "gap",
     "role",
     "behavioral",
+    "hr",
 )
 
 MAX_EXPERIENCE = 5
@@ -77,6 +79,76 @@ def _qid(category: str, key: str) -> str:
     return hashlib.sha256(f"{category}:{key.lower()}".encode()).hexdigest()[:12]
 
 
+# What HR asks almost everyone: key, question, how to answer.
+HR: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    (
+        "strengths",
+        "What are your greatest strengths?",
+        (
+            "Pick two that this job needs, and prove each with one short example.",
+            "Skip words anyone could say, such as hard-working, unless a story backs them up.",
+        ),
+    ),
+    (
+        "weakness",
+        "What is your biggest weakness?",
+        (
+            "Name a real one that would not stop you doing this job.",
+            "Spend most of the answer on what you do about it, and how it has improved.",
+        ),
+    ),
+    (
+        "why_hire",
+        "Why should we hire you?",
+        (
+            "Match two or three things the job asks for with things you have already done.",
+            "End with what you would bring in your first few months.",
+        ),
+    ),
+    (
+        "leaving",
+        "Why are you looking for a new job?",
+        (
+            "Talk about what you want next, not what is wrong where you are.",
+            "Never criticise your manager or company, even if you are asked twice.",
+        ),
+    ),
+    (
+        "five_years",
+        "Where do you see yourself in five years?",
+        (
+            "Describe the skills and responsibility you want to grow into, in this line of work.",
+            "Show that this job is a sensible step towards it.",
+        ),
+    ),
+    (
+        "salary",
+        "What are your salary expectations?",
+        (
+            "Find out the usual range for this job and city first, then give a range you would "
+            "accept.",
+            "It is fine to ask for their budget. Be honest about your current pay if asked.",
+        ),
+    ),
+    (
+        "notice",
+        "What is your notice period, and how soon could you join?",
+        (
+            "Give the exact period in your contract, and say if it can be shortened.",
+            "Never promise a date you cannot keep.",
+        ),
+    ),
+    (
+        "ask_us",
+        "Do you have any questions for me?",
+        (
+            "Always have two ready, for example what success looks like in the first six months.",
+            "Leave pay and holidays for after they show interest in hiring you.",
+        ),
+    ),
+)
+
+
 def _latest_role_evidence(resume: ResumeContent) -> list[EvidenceRef]:
     refs: list[EvidenceRef] = []
     if resume.summary:
@@ -97,6 +169,18 @@ def _latest_role_evidence(resume: ResumeContent) -> list[EvidenceRef]:
             )
         )
     return refs
+
+
+HR_QUESTIONS: tuple[Question, ...] = tuple(
+    Question(
+        id=_qid("hr", key),
+        category="hr",
+        text=text,
+        why="HR asks this in most interviews.",
+        tips=list(tips),
+    )
+    for key, text, tips in HR
+)
 
 
 def build_questions(
@@ -223,4 +307,5 @@ def build_questions(
                 tips=[STAR_TIP, tip],
             )
         )
+    questions.extend(HR_QUESTIONS)
     return questions

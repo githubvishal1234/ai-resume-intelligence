@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CAPS, mockApi, renderApp, SESSION } from "@/test/utils";
 
 const PREP_ID = "99999999-9999-4999-8999-999999999999";
@@ -36,7 +36,7 @@ const SUMMARY = {
   resume_id: RESUME_ID,
   resume_title: "Master resume",
   resume_version: 2,
-  method_version: "interview-rules-v1",
+  method_version: "interview-rules-v2",
   question_count: 2,
   session_count: 0,
   created_at: "2026-10-12T05:00:00Z",
@@ -116,6 +116,25 @@ describe("Interview Prep", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ question_ids: [Q2.id] });
   });
 
+  it("starts a spoken interview with a round of questions, or only HR's", async () => {
+    const HR = { ...Q1, id: "aaaaaaaaaaa9", category: "hr", text: "What is your biggest weakness?" };
+    const questions = [Q1, Q2, HR];
+    const { calls } = mockApi([
+      me,
+      caps,
+      { path: `/interview/preps/${PREP_ID}`, body: { ...PREP, questions } },
+      { method: "POST", path: `/interview/preps/${PREP_ID}/sessions`, status: 201, body: { ...PRACTICE, questions } },
+      { path: `/interview/sessions/${SESSION_ID}`, body: { ...PRACTICE, questions } },
+    ]);
+    const { router } = renderApp(`/interview/${PREP_ID}`);
+    await userEvent.click(await screen.findByRole("button", { name: "Start interview" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/interview/sessions/${SESSION_ID}/live`));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ question_ids: [Q1.id, Q2.id, HR.id] });
+    await act(() => router.navigate(`/interview/${PREP_ID}`));
+    await userEvent.click(await screen.findByRole("button", { name: "HR questions only (1)" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ question_ids: [HR.id] }));
+  });
+
   it("saves an answer with a rating, moves on, and explains why AI feedback is off", async () => {
     const { calls } = mockApi([
       me,
@@ -139,6 +158,18 @@ describe("Interview Prep", () => {
     expect(screen.getByText("Your rating 4/5")).toBeInTheDocument();
     expect(screen.getByText("Not answered.")).toBeInTheDocument();
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1));
+  });
+
+  it("asks before leaving an answer that is not saved, also for Ananya or another question", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    mockApi([me, caps, { path: `/interview/sessions/${SESSION_ID}`, body: PRACTICE }]);
+    renderApp(`/interview/sessions/${SESSION_ID}`);
+    await userEvent.type(await screen.findByLabelText("Your answer"), "Half an answer");
+    await userEvent.click(screen.getByRole("link", { name: "Talk to Ananya instead" }));
+    await userEvent.click(screen.getByRole("button", { name: "Question 2" }));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText("Your answer")).toHaveValue("Half an answer");
+    confirm.mockRestore();
   });
 
   it("adds AI-written questions when AI is set up", async () => {

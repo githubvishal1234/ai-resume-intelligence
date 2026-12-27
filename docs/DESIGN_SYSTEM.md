@@ -65,6 +65,11 @@ changing values, not class names.
   land in the live preview (`components/resume/LivePaper.tsx`), which on a phone has to be opened
   first. They never claim work that isn't done: the Proofreader ticks only the points `bulletTips`
   has nothing to say about. With reduced motion none of this runs.
+- **Ananya** (`components/interview/Interviewer.tsx`): the practice interviewer, two looping clips of
+  a generated person (`assets/interviewer/CREDITS.md`), one talking and one listening. She is always
+  labelled as AI. What she says also shows as subtitles, every answer can be typed, and reduced
+  motion shows her portrait instead of the clips. Her voice is the browser's own, chosen to match
+  her: Indian, and a woman's in her thirties (`FITS` in `lib/speech.ts`). Chrome has the best one.
 - **On dark panels:** on the Pro plan card and the Market Map's gap panel, primary buttons turn
   white and secondary ones outlined (child selectors in those components).
 

@@ -34,6 +34,20 @@ class Feedback(BaseModel):
     score: int = Field(ge=1, le=5)
     strengths: list[str] = Field(default_factory=list, max_length=5)
     improvements: list[str] = Field(default_factory=list, max_length=5)
+    follow_up: str = Field(default="", max_length=400)
+
+
+class AskIn(BaseModel):
+    message: str = Field(min_length=1, max_length=2_000)
+    draft: str = Field(default="", max_length=10_000, description="The answer, if not saved yet.")
+    follow_up: str = Field(default="", max_length=400, description="Her follow-up, if asked.")
+
+
+class AskOut(BaseModel):
+    reply: str
+    check: list[str] = Field(
+        description="Numbers in the reply that are in neither the resume nor the user's words."
+    )
 
 
 class FeedbackOut(Feedback):
