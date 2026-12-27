@@ -93,7 +93,7 @@ Scores below 60 are **critical** (red), 60–79 **warning** (amber), and 80 or a
 | `AccountMenu` (`components/layout`) | The signed-in user in the header: name, email, Settings, Sign out (with an error if signing out fails). |
 | `Tabs` | Roving tabindex, arrow/Home/End keys |
 | `ResumePaper` (`components/resume`) | An A4 page preview of a resume in a template. Sizes use container query units, so it scales to any width without JavaScript. It is paper, not UI: white with dark text in both themes. |
-| `TemplatePicker` (`components/resume`) | Radio group of templates, each a live `ResumePaper`. Used by the quick builder and the Resume Builder. |
+| `TemplatePicker` (`components/resume`) | Radio group of templates, each a live `ResumePaper`. Used by the quick builder and Design & Download. |
 
 ## Resume templates
 There are **83 templates**: 81 resumes and 2 CVs. The PDF templates live in
@@ -218,18 +218,24 @@ score, requirement evidence and a flagged claim), not a photo. Photos appear in 
 | Product page, "Only here" tiles | `insights`, `market`, `proofs` |
 | Sign in, Forgot / Reset password | `signin` (split screen, shown from 1024px) |
 | Register | `register` |
-| Dashboard | `dashboard` |
-| My Resumes | `resumes` |
-| Resume Analysis | `analysis` |
-| Job Analyzer | `jobs` |
-| Job Match, Skill Gap Matrix | `match` |
-| Tailor Resume, Cover Letters | `register` |
-| Applications | `applications` |
+| My Career Desk | `dashboard` |
+| Resume Locker | `resumes` |
+| Resume Health Check | `analysis` |
+| Job Explainer | `jobs` |
+| My Job Scorecard, Missing Skills | `match` |
+| Rewrite for a Job, Cover Letter Drafts | `register` |
+| Where I Applied | `applications` |
 | Callback Insights | `insights` |
 | Market Map | `market` |
 | Proof Board | `proofs` |
-| Interview Prep, Story Bank | `interview` |
-| Profile Builder | `signin` |
+| Practice with Ananya, Story Bank | `interview` |
+| About Me Writer | `signin` |
+
+## Page names
+Every page has a name of its own instead of the usual "Resume Builder" or "Job Match". They are plain
+phrases that say what the page does, because new users could not place clever ones ("Tailor Room").
+They live in `constants/pages.ts`: use `PAGE.tailor`, never the words, so a rename is one line there
+and one in the assistant's list (`backend/app/assistant/router.py`, checked by a test).
 
 ## Layout
 - **≥ 1024px:** a fixed 256px sidebar. The current page is a quiet tint with an emerald icon.

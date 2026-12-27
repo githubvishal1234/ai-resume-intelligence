@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useDeleteResume, useResume } from "@/hooks/useResumes";
 import { formatDate, PageHeader } from "./common";
 
@@ -39,11 +40,11 @@ export function ResumeDetailPage() {
             Version {r.current_version} · updated {formatDate(r.updated_at)}
           </span>
         }
-        back={{ to: "/resumes", label: "My Resumes" }}
+        back={{ to: "/resumes", label: PAGE.resumes }}
         actions={
           <>
             <ButtonLink to={`/resumes/${r.id}/edit`} variant="primary"><PenLine className="size-4" aria-hidden /> Edit</ButtonLink>
-            <ButtonLink to={`/resumes/${r.id}/analysis`}><ScanSearch className="size-4" aria-hidden /> Analysis</ButtonLink>
+            <ButtonLink to={`/resumes/${r.id}/analysis`}><ScanSearch className="size-4" aria-hidden /> {PAGE.analysis}</ButtonLink>
             <ButtonLink to={`/resumes/${r.id}/versions`}><History className="size-4" aria-hidden /> Versions</ButtonLink>
             <ButtonLink to={`/builder?resume=${r.id}`}><Download className="size-4" aria-hidden /> PDF &amp; ATS check</ButtonLink>
             {r.status === "active" ? (

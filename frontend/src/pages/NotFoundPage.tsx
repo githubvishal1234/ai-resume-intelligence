@@ -1,4 +1,5 @@
 import { ButtonLink } from "@/components/ui/Button";
+import { PAGE } from "@/constants/pages";
 
 export function NotFoundPage() {
   return (
@@ -7,7 +8,7 @@ export function NotFoundPage() {
       <h1 className="mt-2 font-display text-headline-md text-on-surface">Page not found</h1>
       <p className="mt-2 text-body-md text-on-surface-variant">This page does not exist, or it is not available yet.</p>
       <ButtonLink to="/" className="mt-6">
-        Back to dashboard
+        Back to {PAGE.dashboard}
       </ButtonLink>
     </div>
   );

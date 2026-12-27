@@ -9,6 +9,7 @@ import { Button } from "./Button";
 import { Field, Input } from "./Field";
 import { ScoreBar, ScoreRing } from "./Score";
 import { Tabs } from "./Tabs";
+import { PAGE } from "@/constants/pages";
 
 describe("Button", () => {
   it("does nothing and explains why when disabledReason is set", async () => {
@@ -90,8 +91,8 @@ describe("NavList", () => {
         <NavList />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: /Interview Prep/ })).toHaveAttribute("href", "/interview");
+    expect(screen.getByRole("link", { name: PAGE.dashboard })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: PAGE.interview })).toHaveAttribute("href", "/interview");
     expect(document.querySelector("[aria-disabled=true]")).toBeNull();
   });
 

@@ -16,6 +16,7 @@ import { Link } from "react-router-dom";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { ResumePaper } from "@/components/resume/ResumePaper";
 import { ButtonLink } from "@/components/ui/Button";
+import { PAGE } from "@/constants/pages";
 import { PRODUCT_NAME } from "@/constants/branding";
 import { OnlyHereSection } from "@/pages/landing/OnlyHereSection";
 import { TEMPLATE_STYLES } from "@/constants/templates";
@@ -112,9 +113,9 @@ const STEPS = [
 ];
 
 const MORE = [
-  { icon: ScanSearch, title: "Job analyzer", body: "Paste a job posting to pull out required and preferred skills, years of experience, education and salary when stated." },
-  { icon: BriefcaseBusiness, title: "Application tracker", body: "Every application with its status, the resume version you sent and follow-up reminders." },
-  { icon: MessagesSquare, title: "Interview prep", body: "Questions built from the job, your experience and your gaps, with a place to practise your answers." },
+  { icon: ScanSearch, title: PAGE.jobs, body: "Paste a job posting to pull out required and preferred skills, years of experience, education and salary when stated." },
+  { icon: BriefcaseBusiness, title: PAGE.applications, body: "Every application with its status, the resume version you sent and follow-up reminders." },
+  { icon: MessagesSquare, title: PAGE.interview, body: "Ananya, our AI interviewer, asks questions built from the job, your experience and your gaps, and tells you what to improve." },
 ];
 
 const WITH_US = [
@@ -228,7 +229,7 @@ export function LandingPage() {
       </a>
       <p className="border-b border-hairline bg-surface px-4 py-2 text-center text-body-sm text-on-surface-variant">
         <span className="mr-2 rounded-full border border-primary-fixed-dim bg-primary-fixed px-2 py-0.5 font-mono text-label-sm font-medium uppercase tracking-wider text-on-primary-fixed">New</span>
-        Callback Insights, Market Map, Proof Board and the Recruiter 6-second scan.{" "}
+        {PAGE.insights}, {PAGE.market}, {PAGE.proofs} and the Recruiter 6-second scan.{" "}
         <a href="#only-here" className="font-medium text-on-surface underline-offset-4 hover:underline">See what's new</a>
       </p>
       <PublicHeader signedIn={signedIn} />

@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { ButtonLink } from "@/components/ui/Button";
+import { PAGE } from "@/constants/pages";
 import { cn } from "@/lib/cn";
 import { BrandMark } from "./BrandMark";
 import { BuildersMenu } from "./BuildersMenu";
@@ -31,7 +32,7 @@ export function PublicHeader({ signedIn }: { signedIn: boolean }) {
             Pricing
           </NavLink>
           {signedIn ? (
-            <ButtonLink to="/" variant="primary" size="sm">Open dashboard</ButtonLink>
+            <ButtonLink to="/" variant="primary" size="sm">Open {PAGE.dashboard}</ButtonLink>
           ) : (
             <>
               <ButtonLink to="/login" variant="ghost" size="sm">Sign in</ButtonLink>

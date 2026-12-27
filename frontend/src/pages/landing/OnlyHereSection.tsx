@@ -1,6 +1,7 @@
 import { BarChart3, CircleCheck, Hammer, Map as MapIcon, Timer } from "lucide-react";
 import type { ReactNode } from "react";
 import { ResumePaper } from "@/components/resume/ResumePaper";
+import { PAGE } from "@/constants/pages";
 import { PHOTOS, photoSrcSet, type PhotoName } from "@/constants/images";
 import { cn } from "@/lib/cn";
 import { SAMPLE_RESUME } from "@/lib/resumeHelpers";
@@ -23,7 +24,7 @@ export function OnlyHereSection({ eyebrow, h2 }: { eyebrow: string; h2: string }
         </div>
 
         <div className="mt-14 grid gap-5 lg:grid-cols-3">
-          <Tile photo="insights" className="lg:col-span-2" icon={<BarChart3 className="size-5" aria-hidden />} title="Callback Insights"
+          <Tile photo="insights" className="lg:col-span-2" icon={<BarChart3 className="size-5" aria-hidden />} title={PAGE.insights}
             body="Every application remembers the exact resume version you sent. See which one actually gets replies and interviews.">
             <div className="space-y-3">
               {[["Tailored · v2", 67, 33], ["Master · v1", 17, 0]].map(([label, reply, interview]) => (
@@ -38,7 +39,7 @@ export function OnlyHereSection({ eyebrow, h2 }: { eyebrow: string; h2: string }
             </div>
           </Tile>
 
-          <Tile photo="market" icon={<MapIcon className="size-5" aria-hidden />} title="Market Map"
+          <Tile photo="market" icon={<MapIcon className="size-5" aria-hidden />} title={PAGE.market}
             body="Skill demand across every job you saved, checked against the evidence in your resume.">
             <ul className="space-y-2">
               {[["Python", 100, "bg-success"], ["Kubernetes", 75, "bg-warning"], ["AWS", 60, "bg-critical"]].map(([s, w, tone]) => (
@@ -50,7 +51,7 @@ export function OnlyHereSection({ eyebrow, h2 }: { eyebrow: string; h2: string }
             </ul>
           </Tile>
 
-          <Tile photo="proofs" icon={<Hammer className="size-5" aria-hidden />} title="Proof Board"
+          <Tile photo="proofs" icon={<Hammer className="size-5" aria-hidden />} title={PAGE.proofs}
             body="Turn a gap into a small project or certification, and track it until your resume shows it.">
             <div className="flex gap-2 text-label-sm">
               {[["To do", "AWS"], ["Doing", "Terraform"], ["Done", "Kubernetes"]].map(([col, skill], i) => (

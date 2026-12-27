@@ -9,6 +9,7 @@ import { Field, Input, Select } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading, Skeleton } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useResume, useResumeList } from "@/hooks/useResumes";
 import { defaultQuery, JOB_SITES, JOB_TYPES, WORK_MODES, type JobQuery, type JobType, type WorkMode } from "@/lib/jobSites";
@@ -45,7 +46,7 @@ export function FindJobsPage() {
   const usable = resumes.data.filter((r) => r.status === "active");
   const header = (
     <PageHeader
-      title="Find Jobs"
+      title={PAGE.findJobs}
       description="Live openings for one of your resumes, ranked by the skills your resume already backs up."
     />
   );
@@ -185,7 +186,7 @@ function Results({
         <Notice tone="info" title="Live job search isn't set up yet">
           This deployment has no job-search key. An administrator adds a JSearch API key (JSEARCH_API_KEY), then this page lists
           openings for your resume. Meanwhile, search LinkedIn or Naukri above and paste a posting into the{" "}
-          <Link to="/jobs/new" className="font-semibold underline">Job Analyzer</Link> to match it.
+          <Link to="/jobs/new" className="font-semibold underline">{PAGE.jobs}</Link> to match it.
         </Notice>
       ) : search.isPending ? (
         <div role="status" aria-live="polite" className="space-y-3">
@@ -242,7 +243,7 @@ function JobSiteLinks({ query }: { query: JobQuery }) {
           </Button>
         ),
       )}
-      <span className="text-body-sm text-on-surface-variant">· found one? paste it into the <Link to="/jobs/new" className="font-semibold text-primary hover:underline">Job Analyzer</Link> to match it.</span>
+      <span className="text-body-sm text-on-surface-variant">· found one? paste it into the <Link to="/jobs/new" className="font-semibold text-primary hover:underline">{PAGE.jobs}</Link> to match it.</span>
     </div>
   );
 }
@@ -292,7 +293,7 @@ function Listings({ first, results, fetching, more }: { first: JobSearch; result
       {more}
       <p className="mt-4 text-body-sm text-on-surface-variant">
         Skills are read from each posting's text ({first.method_version}). To match one in full, paste it into the{" "}
-        <Link to="/jobs/new" className="font-semibold text-primary hover:underline">Job Analyzer</Link>.
+        <Link to="/jobs/new" className="font-semibold text-primary hover:underline">{PAGE.jobs}</Link>.
       </p>
     </section>
   );
@@ -340,7 +341,7 @@ function Listing({ item, country, resumeId }: { item: JobListing; country: strin
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <ButtonLink to={`/apply?${assist}`} variant="primary" size="sm">
-          <Send className="size-4" aria-hidden /> Apply Assist
+          <Send className="size-4" aria-hidden /> {PAGE.apply}
         </ButtonLink>
         <a href={item.url} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "sm")}>
           View posting <ExternalLink className="size-4" aria-hidden />

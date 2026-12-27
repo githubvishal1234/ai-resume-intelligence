@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { PAGE } from "@/constants/pages";
 import { mockApi, renderApp, SESSION } from "@/test/utils";
 
 const MASTER = "11111111-1111-4111-8111-111111111111";
@@ -92,7 +93,7 @@ describe("CV Builder", () => {
       { path: `/resumes/${MASTER}/ats?template=cv-academic`, body: report("cv-academic", 100) },
     ]);
     renderApp("/cv-builder");
-    expect(await screen.findByRole("heading", { name: "CV Builder" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: PAGE.cv })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Download PDF/ })).toHaveAttribute(
       "href",
       `/api/v1/resumes/${MASTER}/export.pdf?template=cv-academic`,

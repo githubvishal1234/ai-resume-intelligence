@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { PAGE } from "@/constants/pages";
 import { PRODUCT_NAME } from "@/constants/branding";
 import { formatPrice, FREE_FEATURES, PRO_FEATURES, PRO_PRICE, YEARLY_SAVING_PERCENT } from "@/constants/pricing";
 import { useJoinProWaitlist, useProWaitlist } from "@/hooks/useAccount";
@@ -80,7 +81,7 @@ export function PricingPage() {
             </ul>
             <div className="mt-8">
               {signedIn ? (
-                <ButtonLink to="/" className="w-full">Go to your dashboard</ButtonLink>
+                <ButtonLink to="/" className="w-full">Go to {PAGE.dashboard}</ButtonLink>
               ) : (
                 <ButtonLink to="/register" className="w-full">Start free</ButtonLink>
               )}

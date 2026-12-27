@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Pill } from "@/components/ui/Pill";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useCreateProof, useDeleteProof, useMarket, useProofs, useUpdateProof } from "@/hooks/useInsights";
 import { cn } from "@/lib/cn";
 import { PageHeader } from "@/pages/resumes/common";
@@ -37,7 +38,7 @@ export function ProofBoardPage() {
   return (
     <div>
       <PageHeader
-        title="Proof Board"
+        title={PAGE.proofs}
         description="Turn skill gaps into real evidence: small projects, certifications or write-ups, tracked until your resume shows them."
       />
       <AddProof ideas={ideas} />
@@ -67,7 +68,7 @@ export function ProofBoardPage() {
         })}
       </div>
       <p className="mt-6 font-mono text-label-sm text-on-surface-variant">
-        Evidence is checked against your master resume on every visit, with the same rules as Job Match. Marking a task done
+        Evidence is checked against your master resume on every visit, with the same rules as {PAGE.match}. Marking a task done
         does not change it: adding the result to your resume does.
       </p>
     </div>
@@ -100,7 +101,7 @@ function AddProof({ ideas }: { ideas: string[] }) {
       </form>
       {ideas.length ? (
         <div className="mt-4">
-          <p className="mb-2 text-label-sm uppercase tracking-wide text-on-surface-variant">Gaps from your Market Map</p>
+          <p className="mb-2 text-label-sm uppercase tracking-wide text-on-surface-variant">Gaps from your {PAGE.market}</p>
           <div className="flex flex-wrap gap-2">
             {ideas.map((name) => (
               <button

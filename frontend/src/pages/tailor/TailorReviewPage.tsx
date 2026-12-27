@@ -10,6 +10,7 @@ import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { AiProgress } from "@/components/ui/AiProgress";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useResume } from "@/hooks/useResumes";
 import {
   useAcceptClean,
@@ -64,7 +65,7 @@ function Review({ session: s }: { session: Session }) {
       <PageHeader
         title={`Tailor for ${s.job_title}`}
         description={`${accepted} of ${s.changes.length} changes accepted · based on ${from}`}
-        back={{ to: "/tailor", label: "Tailor Resume" }}
+        back={{ to: "/tailor", label: PAGE.tailor }}
       />
       {s.master_current_version !== s.base_version && draft ? (
         <Notice tone="warning" title="Your master resume changed" className="mb-4">
@@ -538,7 +539,7 @@ function MissingSkills({ session: s }: { session: Session }) {
       </ul>
       <p className="mt-3 text-body-sm text-on-surface-variant">
         Only add skills you really have; interviewers will ask about them. Don&apos;t have one yet? The{" "}
-        <Link to="/proofs" className="font-semibold text-primary underline">Proof Board</Link> helps you build evidence for it.
+        <Link to="/proofs" className="font-semibold text-primary underline">{PAGE.proofs}</Link> helps you build evidence for it.
       </p>
     </Card>
   );

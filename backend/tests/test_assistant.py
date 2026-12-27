@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pathlib
+import re
 import uuid
 from collections.abc import Iterator
 from typing import Any
@@ -12,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.ai.provider import LLMCapabilities, LLMMessage, LLMProvider, LLMUsage, StructuredResult
 from app.ai.registry import register_provider, unregister_provider
-from app.assistant.router import Link, clean_reply, safe_links
+from app.assistant.router import INSTRUCTIONS, PAGES, Link, clean_reply, safe_links
 from app.core.config import Settings, get_settings
 from tests.conftest import login_as
 from tests.test_jobs import JD
@@ -68,6 +70,17 @@ def test_safe_links_keep_only_real_pages_of_this_user() -> None:
     ]
     kept = [lk.path for lk in safe_links(links, {mine})]
     assert kept == [f"/jobs/{mine}/match", "/find-jobs", f"/apply?job={mine}"]
+
+
+def test_page_names_are_the_ones_the_site_shows() -> None:
+    site = pathlib.Path(__file__).parents[2] / "frontend/src/constants"
+    names = dict(re.findall(r'^  (\w+): "(.+)",$', (site / "pages.ts").read_text("utf-8"), re.M))
+    menu = re.findall(
+        r'label: PAGE\.(\w+).* to: "(.+?)"', (site / "navigation.ts").read_text("utf-8")
+    )
+    shown = {path: names[key] for key, path in menu} | {"/resumes/new": names["quick"]}
+    assert {path: name for path, (name, _) in PAGES.items()} == shown
+    assert f"/tailor = {names['tailor']}: " in INSTRUCTIONS
 
 
 def test_ids_never_show_in_the_reply_text() -> None:

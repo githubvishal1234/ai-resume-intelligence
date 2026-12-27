@@ -599,7 +599,7 @@ def match(resume: ResumeContent, job: JobAnalysis, today: date | None = None) ->
             label="Resume quality",
             score=ats_score,
             weight=WEIGHTS["ats"],
-            explanation="Your resume's conventions score from Resume Analysis.",
+            explanation="How complete and well written your resume is, whatever the job.",
         )
     )
 

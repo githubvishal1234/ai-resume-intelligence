@@ -4,6 +4,7 @@ import { AiDataNote } from "@/components/system/AiDataNote";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useUploadResume } from "@/hooks/useResumes";
 import { ApiError } from "@/services/apiClient";
 import { PageHeader } from "./common";
@@ -16,7 +17,7 @@ export function UploadPage() {
       <PageHeader
         title="Upload your resume"
         description="We extract the text and organize it into sections. Nothing is saved until you review it."
-        back={{ to: "/resumes", label: "My Resumes" }}
+        back={{ to: "/resumes", label: PAGE.resumes }}
       />
       <AiDataNote className="mb-4" />
       <Card>

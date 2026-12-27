@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { PAGE } from "@/constants/pages";
 import { CAPS, mockApi, renderApp, SESSION } from "@/test/utils";
 
 const PREP_ID = "99999999-9999-4999-8999-999999999999";
@@ -93,7 +94,7 @@ describe("Interview Prep", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Build questions" }));
     expect(await screen.findByRole("heading", { name: "Interview questions: Senior Backend Engineer" })).toBeInTheDocument();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ job_id: JOB_ID, resume_id: null });
-    expect(screen.getAllByRole("link", { name: /Interview Prep/ })[0]).toHaveAttribute("href", "/interview");
+    expect(screen.getAllByRole("link", { name: PAGE.interview })[0]).toHaveAttribute("href", "/interview");
   });
 
   it("groups questions with their reason, evidence and tips, and practices a selection", async () => {

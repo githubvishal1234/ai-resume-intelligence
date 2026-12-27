@@ -5,6 +5,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useResume, useResumeList } from "@/hooks/useResumes";
 import { cn } from "@/lib/cn";
 import { ABOUT_LIMIT, draftProfile, HEADLINE_LIMIT, PROFILE_VERSION } from "@/lib/profileDraft";
@@ -22,7 +23,7 @@ export function ProfileBuilderPage() {
   return (
     <div>
       <PageHeader
-        title="Profile Builder"
+        title={PAGE.profile}
         description="A headline and About section for your professional profile, written from your resume's own words. Edit, then copy."
       />
       {resumes.length === 0 ? (

@@ -7,6 +7,7 @@ import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { ScoreBar, ScoreRing } from "@/components/ui/Score";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useJob } from "@/hooks/useJobs";
 import { useLatestMatch, useRunMatch } from "@/hooks/useMatches";
 import { useMasterSummary } from "@/hooks/useResumes";
@@ -27,7 +28,7 @@ import { EvidenceList, JobMatchIndex, STATUS_ICON } from "./common";
 export function MatchIndexPage() {
   return (
     <JobMatchIndex
-      title="Job Match"
+      title={PAGE.match}
       description="How well your master resume covers each job, with the evidence behind every score."
       to={(id) => `/jobs/${id}/match`}
     />
@@ -37,7 +38,7 @@ export function MatchIndexPage() {
 export function GapIndexPage() {
   return (
     <JobMatchIndex
-      title="Skill Gap Matrix"
+      title={PAGE.gaps}
       description="Pick a job to see which of its skills your resume shows, only lists, or is missing."
       to={(id) => `/jobs/${id}/gaps`}
     />
@@ -57,7 +58,7 @@ function WithMatch({ view, children }: { view: "match" | "gaps"; children: (matc
   if (latest.isError) return <ErrorState error={latest.error} onRetry={() => void latest.refetch()} />;
   const j = job.data;
   const m = latest.data;
-  const title = view === "match" ? "Job match" : "Skill gaps";
+  const title = view === "match" ? PAGE.match : PAGE.gaps;
   const runError =
     run.error instanceof ApiError ? run.error.message : run.isError ? "Something went wrong. Please try again." : null;
   const runButton = (label: string) => (

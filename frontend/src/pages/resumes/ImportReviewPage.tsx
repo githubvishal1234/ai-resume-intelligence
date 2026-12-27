@@ -6,6 +6,7 @@ import { ResumeEditor } from "@/components/resume/ResumeEditor";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useAiParseImport, useConfirmImport, useDiscardImport, useImport } from "@/hooks/useResumes";
 import { ApiError } from "@/services/apiClient";
 import type { ResumeDoc, ResumeImport } from "@/services/resumeService";
@@ -42,7 +43,7 @@ function Review({ item }: { item: ResumeImport }) {
       <PageHeader
         title="Review your resume"
         description={<>From <span className="font-medium">{item.filename}</span>. Fix anything that looks wrong, then save.</>}
-        back={{ to: "/resumes", label: "My Resumes" }}
+        back={{ to: "/resumes", label: PAGE.resumes }}
       />
       <div className="mb-6 space-y-3">
         {item.has_master ? (

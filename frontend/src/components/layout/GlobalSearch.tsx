@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BriefcaseBusiness, FileSignature, FileText, Hammer, Search, Telescope, X, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { PAGE } from "@/constants/pages";
 import { api } from "@/services/apiClient";
 import type { components } from "@/types/api";
 import { cn } from "@/lib/cn";
@@ -14,7 +15,7 @@ const KINDS: Record<Kind, { label: string; icon: LucideIcon; to: (id: string) =>
   job: { label: "Jobs", icon: Telescope, to: (id) => `/jobs/${id}` },
   application: { label: "Applications", icon: BriefcaseBusiness, to: (id) => `/applications/${id}` },
   cover_letter: { label: "Cover letters", icon: FileSignature, to: (id) => `/cover-letters/${id}` },
-  proof: { label: "Proof Board", icon: Hammer, to: () => "/proofs" },
+  proof: { label: PAGE.proofs, icon: Hammer, to: () => "/proofs" },
 };
 
 /** Debounces a value so typing does not send a request per keystroke. */

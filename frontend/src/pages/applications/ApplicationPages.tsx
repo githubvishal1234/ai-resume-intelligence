@@ -7,6 +7,7 @@ import { Select, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import {
   useAddApplicationNote,
   useApplication,
@@ -55,7 +56,7 @@ export function ApplicationsPage() {
   return (
     <div>
       <PageHeader
-        title="Applications"
+        title={PAGE.applications}
         description="Every job you're pursuing, the resume version you sent, and what happened next."
         actions={all.length ? addButton : null}
       />
@@ -142,7 +143,7 @@ export function ApplicationNewPage() {
   const navigate = useNavigate();
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Track an application" back={{ to: "/applications", label: "Applications" }} />
+      <PageHeader title="Track an application" back={{ to: "/applications", label: PAGE.applications }} />
       <Card>
         <ApplicationForm
           initial={toValues(undefined, params.get("job") ?? undefined)}
@@ -172,7 +173,7 @@ export function ApplicationDetailPage() {
       <PageHeader
         title={a.role}
         description={a.company}
-        back={{ to: "/applications", label: "Applications" }}
+        back={{ to: "/applications", label: PAGE.applications }}
         actions={
           editing ? null : (
             <Button variant="secondary" icon={<PenLine className="size-4" aria-hidden />} onClick={() => setEditing(true)}>

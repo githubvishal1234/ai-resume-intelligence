@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { PAGE } from "@/constants/pages";
 import { mockApi, NOT_AUTHED, renderApp, SESSION } from "@/test/utils";
 
 describe("Landing page", () => {
@@ -20,7 +21,7 @@ describe("Landing page", () => {
   it("offers the dashboard and the builder to a signed-in user", async () => {
     mockApi([{ path: "/auth/me", body: SESSION }]);
     renderApp("/welcome");
-    expect(await screen.findByRole("link", { name: "Open dashboard" })).toHaveAttribute("href", "/");
+    expect(await screen.findByRole("link", { name: `Open ${PAGE.dashboard}` })).toHaveAttribute("href", "/");
     expect(screen.getAllByRole("link", { name: /Build my resume/ })[0]).toHaveAttribute("href", "/resumes/new");
   });
 

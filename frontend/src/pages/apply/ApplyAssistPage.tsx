@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useApplyAnswers, useSaveApplyAnswers } from "@/hooks/useAccount";
 import { useApplicationList, useCreateApplication } from "@/hooks/useApplications";
 import { useCreateLetter, useJobLetters } from "@/hooks/useCoverLetters";
@@ -82,7 +83,7 @@ export function ApplyAssistPage() {
   return (
     <div className="max-w-3xl">
       <PageHeader
-        title="Apply Assist"
+        title={PAGE.apply}
         description="Everything for one application, step by step. The app prepares it; you review and submit it on the employer's site."
         back={jobId ? { to: `/jobs/${jobId}`, label: "Job" } : undefined}
       />
@@ -172,7 +173,7 @@ function Steps({ jobId, preferredResume, postingUrl }: { jobId: string; preferre
   if (!chosen) {
     return (
       <Notice tone="warning" title="Add a resume first" action={<ButtonLink to="/resumes/new" variant="primary">Build my resume</ButtonLink>}>
-        Apply Assist starts from your master resume.
+        Every application starts from your master resume.
       </Notice>
     );
   }
@@ -227,7 +228,7 @@ function TailorStep({ job, finished, draftId, chosen }: { job: JobDetail; finish
       ) : (
         <>
           <p>
-            Every suggested change is checked against your master resume, so nothing is invented. Until then, Apply Assist uses{" "}
+            Every suggested change is checked against your master resume, so nothing is invented. Until then, this page uses{" "}
             <Link to={`/resumes/${chosen.id}`} className="font-semibold text-on-surface hover:underline">{chosen.title}</Link>.
           </p>
           {start.isError ? (
@@ -428,7 +429,7 @@ function TrackStep({ job, resume, posting }: { job: JobDetail; resume: { id: str
                 status: "applied",
                 applied_on: day(),
                 follow_up_on: day(7),
-                notes: "Applied with Apply Assist.",
+                notes: `Applied with ${PAGE.apply}.`,
               })
             }
           >

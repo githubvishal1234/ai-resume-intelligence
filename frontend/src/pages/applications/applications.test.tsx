@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { PAGE } from "@/constants/pages";
 import { mockApi, renderApp, SESSION } from "@/test/utils";
 
 const APP_ID = "77777777-7777-4777-8777-777777777777";
@@ -66,7 +67,7 @@ describe("Applications", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Rejected/ }));
     expect(await screen.findByText("Globex")).toBeInTheDocument();
     expect(screen.queryByText("Acme")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /Applications/ })[0]).toHaveAttribute("href", "/applications");
+    expect(screen.getAllByRole("link", { name: PAGE.applications })[0]).toHaveAttribute("href", "/applications");
   });
 
   it("creates an application prefilled from a job, with the resume's current version", async () => {

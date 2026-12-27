@@ -3,6 +3,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LetterPaper } from "@/components/resume/LetterPaper";
 import { ResumePaper } from "@/components/resume/ResumePaper";
+import { PAGE } from "@/constants/pages";
 import { useDismiss } from "@/hooks/useDismiss";
 import { cn } from "@/lib/cn";
 import { draftProfile } from "@/lib/profileDraft";
@@ -32,21 +33,21 @@ function MiniProfile() {
 const BUILDERS: { to: string; title: string; body: string; tone: string; preview: ReactNode }[] = [
   {
     to: "/resumes/new",
-    title: "Resume Builder",
+    title: PAGE.quick,
     body: "A one-page, ATS-safe resume in dozens of templates, built step by step.",
     tone: "bg-[#d1fae5]",
     preview: <ResumePaper doc={SAMPLE_RESUME} template="modern" label="Sample resume" />,
   },
   {
     to: "/cv-builder",
-    title: "CV Builder",
+    title: PAGE.cv,
     body: "A full-length CV that leads with education, with room for publications and languages.",
     tone: "bg-[#e7e5e4]",
     preview: <ResumePaper doc={SAMPLE_RESUME} template="cv-academic" label="Sample CV" />,
   },
   {
     to: "/cover-letters",
-    title: "Cover Letter Builder",
+    title: PAGE.letters,
     body: "A draft matched to the job, where every claim is a line from your resume.",
     tone: "bg-[#fef3c7]",
     preview: (
@@ -55,7 +56,7 @@ const BUILDERS: { to: string; title: string; body: string; tone: string; preview
   },
   {
     to: "/profile-builder",
-    title: "Profile Builder",
+    title: PAGE.profile,
     body: "A headline and About section for your professional profile, from your resume's own words.",
     tone: "bg-[#ccfbf1]",
     preview: <MiniProfile />,

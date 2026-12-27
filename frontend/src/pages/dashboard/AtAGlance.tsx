@@ -1,5 +1,6 @@
 import { ArrowRight, BarChart3, FileSignature, Hammer, Map as MapIcon, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PAGE } from "@/constants/pages";
 import { useLetterList } from "@/hooks/useCoverLetters";
 import { useMarket, useOutcomes, useProofs } from "@/hooks/useInsights";
 
@@ -42,7 +43,7 @@ export function AtAGlance() {
     {
       to: "/proofs",
       icon: Hammer,
-      label: "Proof Board",
+      label: PAGE.proofs,
       value: proofs.data ? (p.length ? `${done}/${p.length}` : "–") : "…",
       detail: !proofs.data ? loading : p.length ? `${proven} now shown on your resume` : "Turn a skill gap into a plan",
       empty: !p.length,

@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { ScoreRing } from "@/components/ui/Score";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useAnalysis, useMasterSummary, useResume } from "@/hooks/useResumes";
 import type { Analysis } from "@/services/resumeService";
 import { PageHeader } from "./common";
@@ -40,7 +41,7 @@ export function AnalysisPage() {
 
   return (
     <div>
-      <PageHeader title="Resume analysis" description={`${resume.data.title} · version ${a.version}`}
+      <PageHeader title={PAGE.analysis} description={`${resume.data.title} · version ${a.version}`}
         back={{ to: `/resumes/${resumeId}`, label: resume.data.title }}
         actions={<ButtonLink to={`/resumes/${resumeId}/edit`} variant="primary">Edit resume</ButtonLink>} />
       <div className="grid gap-6 lg:grid-cols-[300px_1fr]">

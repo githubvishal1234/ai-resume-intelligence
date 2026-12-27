@@ -7,6 +7,7 @@ import { Pill, type PillTone } from "@/components/ui/Pill";
 import { ScoreRing } from "@/components/ui/Score";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
+import { PAGE } from "@/constants/pages";
 import { useCreateProof, useMarket, useProofs } from "@/hooks/useInsights";
 import { cn } from "@/lib/cn";
 import { PageHeader } from "@/pages/resumes/common";
@@ -34,7 +35,7 @@ export function MarketMapPage() {
   return (
     <div>
       <PageHeader
-        title="Market Map"
+        title={PAGE.market}
         description="What the jobs you are targeting ask for, across every posting you saved, and how much of it your resume proves."
       />
       {m.jobs_analyzed === 0 ? (
@@ -116,7 +117,7 @@ export function MarketMapPage() {
             </ul>
           </Card>
           <p className="font-mono text-label-sm text-on-surface-variant">
-            Method {m.method_version}: skills recognised by the job analyzer, checked with the same evidence rules as Job Match.
+            Method {m.method_version}: skills recognised by the {PAGE.jobs}, checked with the same evidence rules as {PAGE.match}.
           </p>
         </div>
       )}
@@ -144,7 +145,7 @@ function TopGap({ gap, total, planned }: { gap: SkillDemand; total: number; plan
       <div className={cn("mt-5", ON_DARK_ACTIONS)}>
         {planned || create.isSuccess ? (
           <ButtonLink to="/proofs" variant="secondary">
-            <Hammer className="size-4" aria-hidden /> Open the Proof Board
+            <Hammer className="size-4" aria-hidden /> Open the {PAGE.proofs}
           </ButtonLink>
         ) : (
           <Button

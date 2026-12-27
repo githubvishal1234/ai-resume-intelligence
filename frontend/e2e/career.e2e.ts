@@ -1,7 +1,8 @@
 // Builders and career intelligence, end to end against the real API and database: a cover letter
-// drafted from a job, the CV Builder, the 6-second scan, an application feeding Callback Insights,
+// drafted from a job, the academic CV, the 6-second scan, an application feeding Callback Insights,
 // the Market Map and the Proof Board.
 import { expect, test } from "@playwright/test";
+import { PAGE } from "../src/constants/pages";
 import { analyzeJob, expectPdf, importMaster, signUp, watchConsole } from "./helpers";
 
 test("cover letter, CV, scan, insights, market map and proof board", async ({ page }) => {
@@ -37,7 +38,7 @@ test("cover letter, CV, scan, insights, market map and proof board", async ({ pa
 
   await test.step("download an academic CV", async () => {
     await page.goto("/cv-builder");
-    await expect(page.getByRole("heading", { name: "CV Builder" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: PAGE.cv })).toBeVisible();
     await expect(page.getByRole("img", { name: /ATS checks: \d+ out of 100/ })).toBeVisible();
     const href = await page.getByRole("link", { name: /Download PDF/ }).getAttribute("href");
     expect(href).toContain("template=cv-academic");

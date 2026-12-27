@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { PAGE } from "@/constants/pages";
 import { mockApi, NOT_AUTHED, renderApp, SESSION } from "@/test/utils";
 
 const plan = (name: string) => screen.getByRole("article", { name }) as HTMLElement;
@@ -52,7 +53,7 @@ describe("Pricing", () => {
     ]);
     renderApp("/pricing");
     const free = await screen.findByRole("article", { name: "Free" });
-    expect(await within(free).findByRole("link", { name: "Go to your dashboard" })).toHaveAttribute("href", "/");
+    expect(await within(free).findByRole("link", { name: `Go to ${PAGE.dashboard}` })).toHaveAttribute("href", "/");
     await user.click(await within(plan("Pro")).findByRole("button", { name: "Join the Pro waitlist" }));
     expect(await screen.findByText("You're on the Pro waitlist")).toBeInTheDocument();
     expect(calls.find((c) => c.method === "POST" && c.path === "/account/pro-waitlist")?.headers["X-CSRF-Token"]).toBe("csrf-abc");
