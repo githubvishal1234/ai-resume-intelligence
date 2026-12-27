@@ -12,15 +12,15 @@ import {
   IdCard,
   LayoutDashboard,
   Map as MapIcon,
-  MessagesSquare,
   Network,
   PenLine,
   ScanSearch,
   Settings,
   Sparkles,
   Telescope,
-  type LucideIcon,
 } from "lucide-react";
+import type { ComponentType } from "react";
+import { AnanyaIcon } from "@/components/interview/AnanyaIcon";
 import { PAGE } from "@/constants/pages";
 
 export type NavItem = {
@@ -28,7 +28,7 @@ export type NavItem = {
   label: string;
   /** Shorter label for the mobile tab bar. Falls back to `label`. */
   shortLabel?: string;
-  icon: LucideIcon;
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   /** Route path when the screen exists; undefined while the feature is not built yet. */
   to?: string;
   /** Phase in which this screen is delivered (docs/PRODUCTION_IMPLEMENTATION_PLAN.md). */
@@ -72,7 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "apply-assist", label: PAGE.apply, icon: Send, to: "/apply", phase: 25, phaseNote: "Apply Assist" },
       { id: "cover-letters", label: PAGE.letters, icon: FileSignature, to: "/cover-letters", phase: 22, phaseNote: "Builders" },
       { id: "applications", label: PAGE.applications, shortLabel: "Applied", icon: BriefcaseBusiness, to: "/applications", phase: 7, phaseNote: "Applications" },
-      { id: "interview", label: PAGE.interview, icon: MessagesSquare, to: "/interview", phase: 8, phaseNote: "Interview" },
+      { id: "interview", label: PAGE.interview, icon: AnanyaIcon, to: "/interview", phase: 8, phaseNote: "Interview" },
     ],
   },
   {

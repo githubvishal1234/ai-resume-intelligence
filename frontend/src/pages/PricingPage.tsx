@@ -1,11 +1,11 @@
-import { Check, Clock, Sparkles } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { PublicFooter } from "@/components/layout/PublicFooter";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
 import { PAGE } from "@/constants/pages";
-import { PRODUCT_NAME } from "@/constants/branding";
 import { formatPrice, FREE_FEATURES, PRO_FEATURES, PRO_PRICE, YEARLY_SAVING_PERCENT } from "@/constants/pricing";
 import { useJoinProWaitlist, useProWaitlist } from "@/hooks/useAccount";
 import { useBilling, useUpgrade } from "@/hooks/useBilling";
@@ -42,13 +42,12 @@ export function PricingPage() {
       <PublicHeader signedIn={signedIn} />
       <main>
         <section aria-labelledby="pricing-title" className="relative overflow-hidden">
-          <div className="relative mx-auto max-w-5xl animate-rise px-4 pb-12 pt-16 text-center sm:px-6">
-            <p className="text-label-md font-semibold uppercase tracking-wider text-primary">Pricing</p>
-            <h1 id="pricing-title" className="mt-2 font-display text-[40px] font-extrabold leading-tight tracking-[-0.035em] sm:text-[56px]">Simple pricing</h1>
-            <p className="mx-auto mt-3 max-w-2xl text-body-lg text-on-surface-variant">
+          <div className="relative mx-auto max-w-5xl animate-rise px-4 pb-10 pt-16 sm:px-6">
+            <h1 id="pricing-title" className="landing-h2">Start free. Pay only for AI help.</h1>
+            <p className="mt-4 max-w-2xl text-body-lg text-on-surface-variant">
               Build, check and track your resumes for free. Pro adds AI writing help that is checked against your own resume.
             </p>
-            <div role="radiogroup" aria-label="Billing period" className="mx-auto mt-8 inline-flex rounded-full bg-surface-container-lowest p-1.5 shadow-level-2">
+            <div role="radiogroup" aria-label="Billing period" className="mt-8 inline-flex rounded-full bg-surface-container-lowest p-1.5 shadow-level-2">
               {(["monthly", "yearly"] as const).map((b) => (
                 <button
                   key={b}
@@ -58,7 +57,7 @@ export function PricingPage() {
                   onClick={() => setBilling(b)}
                   className={cn(
                     "h-11 rounded-full px-5 text-body-md font-semibold transition-colors",
-                    billing === b ? "bg-ink-deep text-on-ink" : "text-on-surface-variant hover:text-on-surface",
+                    billing === b ? "bg-band text-on-ink" : "text-on-surface-variant hover:text-on-surface",
                   )}
                 >
                   {b === "monthly" ? "Monthly" : `Yearly · save ${YEARLY_SAVING_PERCENT}%`}
@@ -89,13 +88,10 @@ export function PricingPage() {
           </article>
 
           <article aria-labelledby="plan-pro" className="lift relative isolate flex animate-rise flex-col overflow-hidden rounded-panel bg-band p-6 text-on-ink shadow-brand [animation-delay:200ms] sm:p-8">
-            <div aria-hidden className="absolute -right-12 -top-12 -z-10 size-44 rounded-full bg-on-ink/10" />
             <span className="inline-flex w-fit items-center gap-1 rounded-full bg-accent px-3 py-0.5 text-label-sm font-bold text-on-accent">
               <Clock className="size-3.5" aria-hidden /> Launching soon
             </span>
-            <h2 id="plan-pro" className="mt-3 flex items-center gap-2 font-display text-headline-md font-extrabold">
-              Pro <Sparkles className="size-5 text-accent" aria-hidden />
-            </h2>
+            <h2 id="plan-pro" className="mt-3 font-display text-headline-md font-extrabold">Pro</h2>
             <p className="mt-1 text-body-md text-on-ink-muted">AI help to write faster, without inventing anything.</p>
             <p className="mt-6 flex flex-wrap items-baseline gap-x-1">
               <span key={price} className="animate-pop font-display text-[48px] font-extrabold leading-none tracking-[-0.03em] tnum">{formatPrice(price)}</span>
@@ -117,7 +113,7 @@ export function PricingPage() {
         </section>
 
         <section aria-labelledby="pricing-faq" className="mx-auto max-w-3xl px-4 pb-20 sm:px-6">
-          <h2 id="pricing-faq" className="text-center font-display text-headline-lg font-extrabold tracking-[-0.03em]">Pricing questions</h2>
+          <h2 id="pricing-faq" className="font-display text-headline-lg font-bold tracking-[-0.03em]">Pricing questions</h2>
           <div className="mt-8 space-y-3">
             {FAQ.map(({ q, a }) => (
               <details key={q} className="group rounded-card border border-hairline bg-surface-container-lowest p-5 shadow-level-1">
@@ -128,16 +124,7 @@ export function PricingPage() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-hairline py-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 text-body-sm text-on-surface-variant sm:px-6">
-          <p>© {new Date().getFullYear()} {PRODUCT_NAME}</p>
-          <p>
-            <Link to="/welcome" className="underline hover:text-primary">Product</Link>
-            {" · "}
-            <Link to="/login" className="underline hover:text-primary">Sign in</Link>
-          </p>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

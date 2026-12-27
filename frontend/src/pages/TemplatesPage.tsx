@@ -1,6 +1,7 @@
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { PublicFooter } from "@/components/layout/PublicFooter";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { FontChips } from "@/components/resume/FontChips";
 import { SkillsChips } from "@/components/resume/TemplatePicker";
@@ -108,6 +109,7 @@ export function TemplatesPage() {
           </ul>
         )}
       </main>
+      <PublicFooter />
     </div>
   );
 }

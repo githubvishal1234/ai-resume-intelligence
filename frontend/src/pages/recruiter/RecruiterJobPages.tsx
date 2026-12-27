@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Check, Copy, Download, ExternalLink, Plus, Send, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ProofIcon, proofOf, ProofText, proves } from "@/components/brand/Proof";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -15,6 +16,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { cn } from "@/lib/cn";
 import { ContactHistory, DetailPills, DetailsFields, detailsBody, detailsForm, InterviewCard, interviewLine } from "@/pages/recruiter/AgencyParts";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
+import type { MatchStatus } from "@/services/matchService";
 import {
   applyLink,
   decisionLabel,
@@ -452,7 +454,7 @@ function ShareLink({ job }: { job: RecruiterJob }) {
 }
 
 // ---- one candidate in a pipeline ---------------------------------------------------------
-type Req = { requirement_id: string; text: string; tier: string; status: string; reason: string; evidence: { label: string; excerpt: string }[] };
+type Req = { requirement_id: string; text: string; tier: string; status: MatchStatus; reason: string; evidence: { kind: string; label: string; excerpt: string }[] };
 type Sub = { key: string; label: string; score: number | null };
 
 export function RecruiterApplicantPage() {
@@ -475,17 +477,19 @@ export function Evidence({ match }: { match: Record<string, unknown> }) {
         <li key={r.requirement_id} className="py-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-body-md text-on-surface">{r.text}</p>
-            <span className="flex gap-1.5">
+            <span className="flex items-center gap-3">
               <Pill tone="neutral">{r.tier === "required" ? "Required" : r.tier === "preferred" ? "Preferred" : "Nice to have"}</Pill>
-              <Pill tone={r.status === "strong" ? "matched" : r.status === "partial" ? "missing" : "critical"}>
+              <span className="flex w-24 items-center gap-1.5 text-body-sm font-medium text-on-surface">
+                <ProofIcon state={proofOf(r.status, r.evidence)} />
                 {r.status === "strong" ? "Met" : r.status === "partial" ? "Partly" : "Not shown"}
-              </Pill>
+              </span>
             </span>
           </div>
           <p className="mt-0.5 text-body-sm text-on-surface-variant">{aboutCandidate(r.reason)}</p>
-          {r.evidence.slice(0, 2).map((ev, i) => (
+          {[...r.evidence].sort((a, b) => Number(proves(b.kind)) - Number(proves(a.kind))).slice(0, 2).map((ev, i) => (
             <p key={i} className="mt-1.5 rounded-control bg-surface-container-low px-3 py-1.5 text-body-sm text-on-surface">
-              <span className="text-on-surface-variant">{ev.label}: </span>“{ev.excerpt}”
+              <span className="text-on-surface-variant">{ev.label}: </span>
+              {r.status === "strong" && proves(ev.kind) ? <ProofText>{`“${ev.excerpt}”`}</ProofText> : `“${ev.excerpt}”`}
             </p>
           ))}
         </li>

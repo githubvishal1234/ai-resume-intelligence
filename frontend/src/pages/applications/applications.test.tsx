@@ -70,6 +70,15 @@ describe("Applications", () => {
     expect(screen.getAllByRole("link", { name: PAGE.applications })[0]).toHaveAttribute("href", "/applications");
   });
 
+  it("shows how much of the job the resume proves, once the job has been matched", async () => {
+    const match = { id: "m1", job_id: JOB_ID, job_title: "Platform Engineer", job_company: null, resume_id: RESUME_ID, resume_title: "Master resume", resume_version: 3, overall: 71, method_version: "match-rules-v1", created_at: "2026-10-20T05:00:00Z", stale: false, proven: 4, listed: 0, missing: 2 };
+    mockApi([me, { path: "/applications", body: [{ ...SUMMARY, job_id: JOB_ID }, { ...SUMMARY, id: "a2", company: "Hooli", job_id: null }] }, { path: "/matches", body: [match] }]);
+    renderApp("/applications");
+    expect(await screen.findByText(/4 proven/)).toBeInTheDocument();
+    expect(screen.getAllByText(/2 missing/)).toHaveLength(1); // not on the one without a saved job
+    expect(screen.queryByText(/only listed/)).not.toBeInTheDocument();
+  });
+
   it("creates an application prefilled from a job, with the resume's current version", async () => {
     const { calls } = mockApi([
       me,

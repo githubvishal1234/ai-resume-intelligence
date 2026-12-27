@@ -126,7 +126,7 @@ describe("Recruiter portal", () => {
       { method: "POST", path: "/recruiter/applicants/a1/consent", body: { ...detail, status: "interested", consent_at: "2026-12-02T06:00:00Z" } },
     ]);
     renderApp("/recruiter/applicants/a1");
-    expect(await screen.findByText("“Built FastAPI services”", { exact: false })).toBeInTheDocument();
+    expect((await screen.findByText("Strong Python and FastAPI.")).closest("li")).toHaveTextContent("“Built FastAPI services”");
     expect(screen.getByText("Used in the candidate's experience or projects: Python.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Forward to Northwind/ })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("checkbox"));

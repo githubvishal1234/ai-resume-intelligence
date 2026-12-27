@@ -17,6 +17,7 @@ import {
   useSetApplicationStatus,
   useUpdateApplication,
 } from "@/hooks/useApplications";
+import { useMatchList } from "@/hooks/useMatches";
 import { cn } from "@/lib/cn";
 import {
   CLOSED,
@@ -27,6 +28,7 @@ import {
   type ApplicationStatus,
   type ApplicationSummary,
 } from "@/services/applicationService";
+import { ProofCounts } from "@/pages/match/common";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
 import { ApplicationForm, toValues } from "./ApplicationForm";
 import { formatDay, StatusPill } from "./status";
@@ -105,6 +107,7 @@ export function ApplicationsPage() {
 }
 
 function ApplicationCard({ application: a }: { application: ApplicationSummary }) {
+  const match = useMatchList().data?.find((m) => m.job_id === a.job_id);
   return (
     <Card className="lift relative">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -120,6 +123,7 @@ function ApplicationCard({ application: a }: { application: ApplicationSummary }
             {a.applied_on ? `Applied ${formatDay(a.applied_on)}` : `Added ${formatDate(a.created_at)}`}
             {a.resume_title ? ` · ${a.resume_title} v${a.resume_version}` : ""}
           </p>
+          {match ? <ProofCounts match={match} /> : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {a.follow_up_due ? (

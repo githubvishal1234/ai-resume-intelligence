@@ -4114,6 +4114,12 @@ export interface components {
             created_at: string;
             /** Stale */
             stale: boolean;
+            /** Proven */
+            proven: number;
+            /** Listed */
+            listed: number;
+            /** Missing */
+            missing: number;
             result: components["schemas"]["MatchResult"];
         };
         /** MatchResult */
@@ -4174,6 +4180,12 @@ export interface components {
             created_at: string;
             /** Stale */
             stale: boolean;
+            /** Proven */
+            proven: number;
+            /** Listed */
+            listed: number;
+            /** Missing */
+            missing: number;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -5118,6 +5130,11 @@ export interface components {
             status: ("strong" | "partial" | "missing") | null;
             /** Evidence */
             evidence: string | null;
+            /**
+             * Line
+             * @description The line of the master resume that proves it.
+             */
+            line: string | null;
             /** Job Titles */
             job_titles: string[];
         };

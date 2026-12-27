@@ -32,7 +32,7 @@ export function CardHeader({
   return (
     <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 id={id} className="font-display text-headline-sm text-on-surface">
+        <h2 id={id} className="font-display text-headline-sm font-semibold text-on-surface">
           {title}
         </h2>
         {description ? <p className="mt-1 text-body-md text-on-surface-variant">{description}</p> : null}

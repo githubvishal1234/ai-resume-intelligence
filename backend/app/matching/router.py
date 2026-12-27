@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
@@ -24,6 +25,11 @@ Service = Annotated[MatchService, Depends(get_match_service)]
 
 
 def _summary(row: JobMatch, job: Job, resume: Resume) -> MatchSummaryOut:
+    # Met by similar words alone, a requirement has no line to prove it (same rule: Proof.tsx).
+    marks = Counter(
+        "partial" if r["status"] == "strong" and not r["evidence"] else r["status"]
+        for r in row.result["requirements"]
+    )
     return MatchSummaryOut(
         id=row.id,
         job_id=job.id,
@@ -36,6 +42,9 @@ def _summary(row: JobMatch, job: Job, resume: Resume) -> MatchSummaryOut:
         method_version=row.method_version,
         created_at=row.created_at,
         stale=is_stale(row, job, resume),
+        proven=marks["strong"],
+        listed=marks["partial"],
+        missing=marks["missing"],
     )
 
 

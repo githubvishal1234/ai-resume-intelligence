@@ -28,6 +28,8 @@ export const routes: RouteObject[] = [
   // Public product page; signed-out visitors to "/" land here (see RequireAuth).
   { path: "/welcome", HydrateFallback: AppLoading, ...page(() => import("@/pages/LandingPage"), "LandingPage") },
   { path: "/pricing", HydrateFallback: AppLoading, ...page(() => import("@/pages/PricingPage"), "PricingPage") },
+  { path: "/privacy", HydrateFallback: AppLoading, ...page(() => import("@/pages/legal/LegalPages"), "PrivacyPage") },
+  { path: "/terms", HydrateFallback: AppLoading, ...page(() => import("@/pages/legal/LegalPages"), "TermsPage") },
   { path: "/templates", HydrateFallback: AppLoading, ...page(() => import("@/pages/TemplatesPage"), "TemplatesPage") },
   // The public page behind a recruiter's apply link: no account, separate from both apps.
   { path: "/careers/:token", HydrateFallback: AppLoading, ...page(() => import("@/pages/careers/CareersPage"), "CareersPage") },

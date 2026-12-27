@@ -10,8 +10,8 @@ import { draftProfile } from "@/lib/profileDraft";
 import { SAMPLE_RESUME } from "@/lib/resumeHelpers";
 
 const SAMPLE_LETTER =
-  "I'm writing to apply for the Senior Backend Engineer role at Northwind. Backend engineer with 6 years of experience building data-heavy Python services and APIs.\n\n" +
-  "You're looking for solid knowledge of PostgreSQL. As Senior Software Engineer at Acme Analytics, I led migration of the reporting pipeline to PostgreSQL, cutting query latency by 40%.";
+  "I'm writing to apply for the Senior Backend Engineer role at Kaveri Retail. Backend engineer with 6 years of experience building data-heavy Python services and APIs.\n\n" +
+  "You're looking for solid knowledge of PostgreSQL. As Senior Software Engineer at Nilgiri Labs, I led migration of the reporting pipeline to PostgreSQL, cutting query latency by 40%.";
 
 const SAMPLE_PROFILE = draftProfile(SAMPLE_RESUME);
 
@@ -51,7 +51,7 @@ const BUILDERS: { to: string; title: string; body: string; tone: string; preview
     body: "A draft matched to the job, where every claim is a line from your resume.",
     tone: "bg-[#fef3c7]",
     preview: (
-      <LetterPaper contact={SAMPLE_RESUME.contact} recipient="Dana Lee" company="Northwind" body={SAMPLE_LETTER} template="classic" label="Sample cover letter" />
+      <LetterPaper contact={SAMPLE_RESUME.contact} recipient="Meera Joshi" company="Kaveri Retail" body={SAMPLE_LETTER} template="classic" label="Sample cover letter" />
     ),
   },
   {

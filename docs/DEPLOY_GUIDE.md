@@ -218,18 +218,23 @@ See everything at once with `docker compose -f docker-compose.prod.yml logs -f` 
 - [ ] `https://` works, and `http://` redirects to it (Caddy does this automatically).
 - [ ] The first backup ran, and a copy exists off the server.
 - [ ] Only ports 22, 80 and 443 are open (`ufw status`).
-- [ ] Terms of service and a privacy policy are on the site (see below).
+- [ ] The privacy and terms pages have been checked, and `CONTACT` is filled in (see below).
 
 ## Handover: what's left
 
 The app is complete and in production shape; these are the open items, most important first.
 
 **Before real users**
-1. **Legal pages.** The site has no terms of service or privacy policy yet. Recruiters hold
-   candidates' resumes, so India's Digital Personal Data Protection Act (DPDP) applies; have the
-   consent wording and the privacy policy checked by someone qualified. The apply page names
-   the agency that receives the details but gives no way to contact it: the Act expects a
-   consent request to say whom to contact to withdraw consent or ask for deletion.
+1. **Legal pages.** `/privacy` and `/terms` are written from what the code really does, in plain
+   words, but nobody qualified has read them. Before launch:
+   - Fill in `CONTACT` in `frontend/src/constants/branding.ts` (email, phone, address). Until then
+     the footer and both pages show no way to reach you.
+   - Recruiters hold candidates' resumes, so India's Digital Personal Data Protection Act (DPDP)
+     applies: have both pages and the consent wording on the apply page checked. The rule that users
+     must be 18 or older, and what is said about backups, are choices to confirm.
+   - The apply page names the agency that receives the details but gives no way to contact it: the
+     Act expects a consent request to say whom to contact to withdraw consent or ask for deletion.
+   When the app starts to store or send something new, change `pages/legal/LegalPages.tsx` too.
 2. **Email provider.** Needed for password reset and recruiter alerts (step 10).
 3. **Email checks and alerts.** Sign-up doesn't confirm the email address (for any account
    type), and nobody is emailed when a candidate applies through a link: not the agency, not
@@ -278,5 +283,5 @@ The app is complete and in production shape; these are the open items, most impo
     `CVE-2026-150312` and remove `--ignore-vuln GHSA-vxwm-8m4v-3m2w` with its comment, the note in
     `docs/SECURITY.md`, and this item. Keep `MAX_PDF_UNPACKED`: it is a good limit anyway.
 17. The spoken interview needs HTTPS: browsers only allow the microphone there (and on localhost).
-    The privacy page (item 1) should say that the user's browser may send their voice, and what
-    Ananya says, to its maker (such as Google or Microsoft).
+    The privacy page says that the browser may send the user's voice, and what Ananya says, to its
+    maker (such as Google or Microsoft).

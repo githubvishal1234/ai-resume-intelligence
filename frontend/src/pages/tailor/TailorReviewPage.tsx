@@ -1,3 +1,4 @@
+import { ProofIcon } from "@/components/brand/Proof";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Check, CheckCheck, PenLine, Plus, Sparkles, Target, Trash2, X } from "lucide-react";
 import { useId, useState } from "react";
@@ -155,14 +156,14 @@ function ChangeCard({ session, change: c, index }: { session: Session; change: T
       {c.evidence.length ? (
         <details className="mt-3">
           <summary className="cursor-pointer py-1 text-label-md text-primary">Evidence from your resume</summary>
-          <EvidenceList evidence={c.evidence} />
+          <EvidenceList evidence={c.evidence} proven={!c.flags.length && c.requirements.length > 0} />
         </details>
       ) : null}
       {blocking.length ? (
         <Notice tone="critical" title="Not in your master resume" className="mt-4">
-          <ul className="list-disc space-y-1 pl-5">
+          <ul className="space-y-1">
             {blocking.map((f) => (
-              <li key={`${f.kind}-${f.value}`}>{f.message}</li>
+              <li key={`${f.kind}-${f.value}`} className="flex items-start gap-2"><ProofIcon state="missing" className="mt-1 w-6" />{f.message}</li>
             ))}
           </ul>
           <p className="mt-2">Edit the text to remove these, or reject the change.</p>

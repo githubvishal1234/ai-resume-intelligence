@@ -1,5 +1,6 @@
 import { Check, Compass, Crosshair, Hammer, Telescope } from "lucide-react";
 import { useState } from "react";
+import { PROOF_OF, ProofIcon } from "@/components/brand/Proof";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
@@ -16,8 +17,8 @@ import type { SkillDemand } from "@/services/insightsService";
 type Evidence = NonNullable<SkillDemand["status"]>;
 
 export const EVIDENCE: Record<Evidence, { label: string; tone: PillTone; bar: string }> = {
-  strong: { label: "Shown in your work", tone: "matched", bar: "bg-success" },
-  partial: { label: "Only listed", tone: "missing", bar: "bg-warning" },
+  strong: { label: "Shown in your work", tone: "matched", bar: "bg-proof" },
+  partial: { label: "Only listed", tone: "missing", bar: "bg-outline" },
   missing: { label: "No evidence", tone: "critical", bar: "bg-critical" },
 };
 
@@ -108,7 +109,7 @@ export function MarketMapPage() {
                     />
                   </div>
                   <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:justify-end">
-                    {s.status ? <Pill tone={EVIDENCE[s.status].tone}>{EVIDENCE[s.status].label}</Pill> : null}
+                    {s.status ? <span className="flex items-center gap-1.5 text-body-sm text-on-surface"><ProofIcon state={PROOF_OF[s.status]} />{EVIDENCE[s.status].label}</span> : null}
                     {s.required_in ? <Pill tone="neutral">{`Required in ${s.required_in}`}</Pill> : null}
                   </div>
                 </li>

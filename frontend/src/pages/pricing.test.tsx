@@ -11,7 +11,7 @@ describe("Pricing", () => {
     const user = userEvent.setup();
     mockApi([{ path: "/auth/me", ...NOT_AUTHED }]);
     renderApp("/pricing");
-    expect(await screen.findByRole("heading", { level: 1, name: "Simple pricing" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Start free. Pay only for AI help." })).toBeInTheDocument();
     expect(within(plan("Free")).getByText("₹0")).toBeInTheDocument();
     expect(within(plan("Free")).getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/register");
     expect(within(plan("Pro")).getByText("₹299")).toBeInTheDocument();

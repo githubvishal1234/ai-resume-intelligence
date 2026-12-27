@@ -117,7 +117,7 @@ describe("Job Match", () => {
     expect(await screen.findByRole("img", { name: /Match score: 72 out of 100/ })).toBeInTheDocument();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({});
     // Evidence quotes the resume, and unscored parts say so.
-    expect(screen.getByText("“Built Python APIs.”")).toBeInTheDocument();
+    expect(screen.getByText("Engineer at Acme").closest("li")).toHaveTextContent("“Built Python APIs.”");
     expect(screen.getByText("Not scored")).toBeInTheDocument();
     expect(screen.getByText("Not found in your resume: Rust.")).toBeInTheDocument();
   });

@@ -15,7 +15,7 @@ from app.insights.analysis import (
     stage_reached,
 )
 from app.jobs.analyzer import analyze_job
-from app.resumes.content import Experience, ResumeContent, Skill
+from app.resumes.content import Experience, Project, ResumeContent, Skill
 from tests.conftest import login_as
 from tests.test_jobs import JD
 from tests.test_jobs import create as create_job
@@ -112,11 +112,35 @@ def test_market_map_weights_demand_and_checks_master_evidence() -> None:
     by = {s.name: s for s in m.skills}
     assert m.jobs_analyzed == 2
     assert by["Python"].jobs == 2 and by["Python"].status == "strong"
+    assert by["Python"].line == "Built Python services on PostgreSQL"
     assert by["Kubernetes"].status == "partial"  # only listed, never used
+    assert by["Kubernetes"].line is None
     assert by["Terraform"].status == "missing"
     assert m.skills[0].name in {"Python", "Kubernetes"}  # most demanded first
     assert m.top_gap is not None and m.top_gap.name == "Terraform"
     assert m.coverage is not None and 0 < m.coverage < 1
+
+
+def test_market_map_quotes_the_whole_line_that_proves_a_skill() -> None:
+    long = (
+        "Ran the nightly reporting service for 120 stores, " + "with care, " * 12 + "on PostgreSQL."
+    )
+    master = ResumeContent(
+        experience=[Experience(id="e1", title="Engineer", company="Acme", bullets=[long])],
+        projects=[
+            Project(
+                id="p1",
+                name="Transit",
+                technologies=["React", "FastAPI"],
+                bullets=["Built the live map in React for 380 routes."],
+            )
+        ],
+    )
+    job = analyze_job("Engineer\nRequirements:\n- PostgreSQL and React\n- FastAPI in production\n")
+    line = {s.name: s.line for s in market_map([("Engineer", job)], master).skills}
+    assert line["PostgreSQL"] == long
+    assert line["React"] == "Built the live map in React for 380 routes."
+    assert line["FastAPI"] == "React, FastAPI"  # only its list of technologies names it
 
 
 def test_market_map_without_master_has_no_statuses() -> None:

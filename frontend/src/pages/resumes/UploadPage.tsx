@@ -16,7 +16,7 @@ export function UploadPage() {
     <div className="mx-auto max-w-2xl">
       <PageHeader
         title="Upload your resume"
-        description="We extract the text and organize it into sections. Nothing is saved until you review it."
+        description="We extract the text and organize it into sections. Nothing goes into your resume until you review it."
         back={{ to: "/resumes", label: PAGE.resumes }}
       />
       <AiDataNote className="mb-4" />

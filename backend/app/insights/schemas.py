@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.matching.matcher import Status
 
@@ -38,6 +38,7 @@ class SkillDemandOut(BaseModel):
     weight: int
     status: Status | None
     evidence: str | None
+    line: str | None = Field(description="The line of the master resume that proves it.")
     job_titles: list[str]
 
 

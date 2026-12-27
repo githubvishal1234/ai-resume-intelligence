@@ -72,7 +72,7 @@ Browser (React SPA) ──/api/v1, cookie session──► FastAPI ──► SQL
 | Folder | Responsibility |
 |---|---|
 | `app/` | `App` providers, route table (`router.tsx`, each screen lazy-loaded), route guards, query client |
-| `pages/` | Route screens: auth (login, register), dashboard, settings, not-found, `resumes/` (list, upload, review, detail, editor, versions, analysis), `jobs/` (list, analyze, detail), `match/` (My Job Scorecard, Missing Skills), `tailor/` (start, review, finalize), `builder/` (template, ATS check, PDF download), `applications/` (tracker, detail and history, notifications), `interview/` (question sets, practice, review) |
+| `pages/` | Route screens: auth (login, register), `landing/` (the parts of the product page), `legal/` (privacy, terms), dashboard, settings, not-found, `resumes/` (list, upload, review, detail, editor, versions, analysis), `jobs/` (list, analyze, detail), `match/` (My Job Scorecard, Missing Skills), `tailor/` (start, review, finalize), `builder/` (template, ATS check, PDF download), `applications/` (tracker, detail and history, notifications), `interview/` (question sets, practice, review) |
 | `components/resume` | `ResumeEditor` (structured editor that keeps entity ids), `ResumeView`, `FileDrop`, `ConfidenceBadge` |
 | `components/layout` | App shell: sidebar (lg+), drawer (< lg), bottom tab bar (< md), notification bell |
 | `components/ui` | UI kit (Button, Card, Field, Notice, Pill, Score, StatTile, States, Tabs) |

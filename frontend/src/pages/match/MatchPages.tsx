@@ -23,7 +23,7 @@ import {
 } from "@/services/matchService";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
 import { PlanProofButton } from "@/pages/insights/PlanProofButton";
-import { EvidenceList, JobMatchIndex, STATUS_ICON } from "./common";
+import { EvidenceList, JobMatchIndex, statusIcon } from "./common";
 
 export function MatchIndexPage() {
   return (
@@ -87,11 +87,11 @@ function WithMatch({ view, children }: { view: "match" | "gaps"; children: (matc
             <>
               {view === "match" ? (
                 <ButtonLink to={`/jobs/${j.id}/gaps`}>
-                  <Network className="size-4" aria-hidden /> Skill gaps
+                  <Network className="size-4" aria-hidden /> {PAGE.gaps}
                 </ButtonLink>
               ) : (
                 <ButtonLink to={`/jobs/${j.id}/match`}>
-                  <GitCompareArrows className="size-4" aria-hidden /> Requirement match
+                  <GitCompareArrows className="size-4" aria-hidden /> {PAGE.match}
                 </ButtonLink>
               )}
               {runButton("Re-run match")}
@@ -187,13 +187,13 @@ export function MatchPage() {
                     <ul className="space-y-2.5">
                       {items.map((q) => (
                         <li key={q.requirement_id} className="lift flex gap-3 rounded-control border border-hairline bg-surface-container-lowest p-3.5">
-                          {STATUS_ICON[q.status]}
+                          {statusIcon(q.status, q.evidence)}
                           <div className="min-w-0 flex-1">
                             <p className="text-body-md text-on-surface">
                               {q.text} <span className="sr-only">({STATUS_LABEL[q.status]})</span>
                             </p>
                             <p className="mt-1 text-body-sm text-on-surface-variant">{q.reason}</p>
-                            <EvidenceList evidence={q.evidence} />
+                            <EvidenceList evidence={q.evidence} proven={q.status === "strong"} />
                           </div>
                         </li>
                       ))}
@@ -293,7 +293,7 @@ export function GapPage() {
                             <td className="px-3 py-3">{TIER_LABEL[g.tier]}</td>
                             <td className="px-3 py-3">
                               <span className="inline-flex items-center gap-1.5">
-                                {STATUS_ICON[g.status]}
+                                {statusIcon(g.status, g.evidence)}
                                 {STATUS_SHORT[g.status]}
                               </span>
                               {g.covered_by_alternative ? (

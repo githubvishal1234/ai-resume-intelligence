@@ -1,11 +1,28 @@
 # Design system
 
-The look is **Ink & Emerald**: stone neutrals, one emerald brand colour, amber used sparingly as a
-highlight, crisp cards with hairline borders, and dark "ink" panels with a faint grid on the
-product page. Inside the app the rule is restraint: no photos, no decorative shapes, no glows;
-colour marks state (primary action, status, score), not decoration. The tokens are a Tailwind 4 `@theme` in `frontend/src/styles/index.css`. Token names
+The look comes from the logo, a line of a resume that turns into a tick: deep green ground, white
+paper, one amber mark (see **The proof mark**). Around it everything is quiet: stone neutrals, one
+emerald brand colour, crisp cards with hairline borders. Inside the app the rule is restraint: no
+photos, no decorative shapes, no glows; colour marks state (primary action, status, score), not
+decoration. The tokens are a Tailwind 4 `@theme` in `frontend/src/styles/index.css`. Token names
 are kept from the earlier systems (`bg-surface`, `text-on-surface`, ...), so screens restyle by
 changing values, not class names.
+
+## The proof mark
+The one thing people should recognise without seeing the logo (`components/brand/Proof.tsx`). A line
+under words that ends in the logo's tick means *proven*, a line that stops means *only listed*, a
+broken red line means *missing*. It means this everywhere: the dashboard, the scorecard, job search,
+tailoring, the lists of jobs and applications, Ananya's replies, both portals, sign-in and the
+product page.
+- `ProofText` underlines the words themselves, `ProofIcon` is the mark on its own, and `ProofRows`
+  sets what is asked for beside the line that proves it. `ProofSheet` is the same on paper.
+- Only a line that shows something done carries it. The skills list and the summary only name a
+  skill (`proves`), and a requirement met by similar words alone has no line at all (`proofOf`).
+- Its amber is the `proof` token (`#d97706` on white, `#fbbf24` on green and in the dark theme) and
+  is used for nothing else. The mark is never the only sign:
+  each state is also said in words, for screen readers too.
+- On the product page the mark also runs down the side of "Follow one line of your resume" and
+  turns into the tick at Ananya's heading.
 
 ## Foundations
 - **Color (light):** stone surfaces (`surface` `#fafaf9`, `surface-container-*` from `#f7f7f5` to
@@ -17,12 +34,13 @@ changing values, not class names.
 - **Color (dark):** near-black surfaces (`#0b0d0c` to `#272d29`), text `#f5f5f4`, and a light
   emerald primary `#34d399` with dark `on-primary` text, so buttons and links keep at least 4.5:1.
 - **Fixed colors:** `band` (deep emerald `#064e3b`, 9.9:1 with white) and `ink-deep` (`#0c0f0e`)
-  do not change with the theme, so white `on-ink` text on them keeps its contrast. Page header
-  bands, the Pro plan card and the dark product-page panels use them. `on-ink-success`
+  do not change with the theme, so white `on-ink` text on them keeps its contrast. The
+  product page's first screen, the public footer, the recruiter and employer sign-in pages and the
+  Pro plan card use `band`; the "Only here" section uses `ink-deep`. `on-ink-success`
   (`#a7f3d0`) is the fixed mint for emphasis on `ink-deep`; the themed `success-*` tokens turn
   dark in dark mode and fail there.
 - **Type:** DM Sans for UI, Sora for display (headings weight 700, tight tracking), JetBrains Mono
-  for eyebrows, step numbers and code-like readouts. All fonts are bundled locally through
+  for code-like readouts. Headings are in one colour, on the left, with no small label above them. All fonts are bundled locally through
   Fontsource, so the CSP stays same-origin. Scale tokens: `display-lg`, `headline-lg|md|sm`,
   `body-lg|md|sm`, `label-md|sm`, `code-sm`. Quantitative readouts use `.tnum`.
 - **Shape:** controls 6px (`rounded-control`), cards 8px (`rounded-card`), panels 12px
@@ -172,8 +190,8 @@ when a photo is in the PDF.
 No skill bars or proficiency ratings: they would show levels a resume doesn't contain.
 
 ## Pages with photos
-The product page hero is a product window built from live components (`ResumePaper`, the match
-score, requirement evidence and a flagged claim), not a photo. Photos appear in two places only:
+The product page opens with the sample resume held against three jobs (`pages/landing/HeroSheet.tsx`),
+not with a photo. Photos appear in two places only:
 
 | Where | Photo |
 |---|---|
@@ -208,28 +226,6 @@ when a photo is in the PDF.
 
 ### Not offered
 No skill bars or proficiency ratings: they would show levels a resume doesn't contain.
-
-## Pages with photos
-The product page hero is a product window built from live components (`ResumePaper`, the match
-score, requirement evidence and a flagged claim), not a photo. Photos appear in these places:
-
-| Where | Photo |
-|---|---|
-| Product page, "Only here" tiles | `insights`, `market`, `proofs` |
-| Sign in, Forgot / Reset password | `signin` (split screen, shown from 1024px) |
-| Register | `register` |
-| My Career Desk | `dashboard` |
-| Resume Locker | `resumes` |
-| Resume Health Check | `analysis` |
-| Job Explainer | `jobs` |
-| My Job Scorecard, Missing Skills | `match` |
-| Rewrite for a Job, Cover Letter Drafts | `register` |
-| Where I Applied | `applications` |
-| Callback Insights | `insights` |
-| Market Map | `market` |
-| Proof Board | `proofs` |
-| Practice with Ananya, Story Bank | `interview` |
-| About Me Writer | `signin` |
 
 ## Page names
 Every page has a name of its own instead of the usual "Resume Builder" or "Job Match". They are plain

@@ -1,12 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Briefcase, CheckCircle2, ClipboardCheck, Download, Eye, Plus } from "lucide-react";
+import { Briefcase, Download, Plus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
+import { ProofText } from "@/components/brand/Proof";
+import { ProofSheet } from "@/components/brand/ProofSheet";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import { BrandMark } from "@/components/layout/BrandMark";
+import { AgreeNote, LegalLinks } from "@/components/layout/LegalLinks";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
@@ -19,6 +22,7 @@ import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
 import { useAuthOptions, useLogin, useLogout, useRegisterClient, useSession } from "@/hooks/useSession";
 import { cn } from "@/lib/cn";
 import { applyServerErrors } from "@/lib/formErrors";
+import { AuthAside } from "@/pages/auth/AuthAside";
 import { PASSWORD_MIN } from "@/pages/auth/RegisterPage";
 import { DetailPills, DetailsFields, detailsBody, detailsForm, InterviewCard, interviewLine } from "@/pages/recruiter/AgencyParts";
 import { Evidence, ResumeGlance } from "@/pages/recruiter/RecruiterJobPages";
@@ -46,7 +50,7 @@ export function ClientAuthLayout() {
     <div className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col px-4 py-8 sm:px-10">
         <div className="flex items-center gap-2">
-          <BrandMark />
+          <BrandMark byline />
           <span className="rounded-full bg-primary-fixed px-2.5 py-0.5 text-label-sm font-semibold text-on-primary-fixed">for Employers</span>
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
@@ -54,27 +58,21 @@ export function ClientAuthLayout() {
             <Outlet />
           </main>
         </div>
+        <p className="text-center text-body-sm text-on-surface-variant lg:text-left"><LegalLinks /></p>
       </div>
-      <aside aria-label="What employers get" className="hidden bg-ink-deep lg:block">
-        <div className="flex h-full flex-col justify-end gap-8 p-12 xl:p-16">
-          <p className="max-w-lg font-display text-display-lg text-on-ink">Shortlists your recruiter can back up.</p>
-          <ul className="max-w-lg space-y-5">
-            {[
-              { icon: Eye, title: "Only candidates who said yes", body: "Every profile was forwarded with the candidate's agreement." },
-              { icon: ClipboardCheck, title: "Proof against your requirements", body: "See which lines of each resume meet each requirement in your job description." },
-              { icon: CheckCircle2, title: "Decide in one click", body: "Mark interview, selected or rejected, and your recruiter sees it at once." },
-            ].map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex gap-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-on-ink/10 ring-1 ring-on-ink/20"><Icon className="size-5 text-on-ink" aria-hidden /></span>
-                <div>
-                  <p className="font-semibold text-on-ink">{title}</p>
-                  <p className="mt-0.5 text-body-md text-on-ink-muted">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </aside>
+      <AuthAside label="An example of what employers get" title="Shortlists your recruiter can back up.">
+        <ProofSheet
+          title="Arjun Nair, for Accounts Manager"
+          note="An example of a forwarded candidate: your requirements, and the lines of the resume that meet them"
+          label="Example of a forwarded candidate checked against your requirements"
+          rows={[
+            { ask: "GST filing", state: "proven", line: <ProofText>Filed monthly GST returns for 14 branches without a late notice.</ProofText> },
+            { ask: "Tally", state: "proven", line: <ProofText>Moved three companies from paper books to Tally Prime.</ProofText> },
+            { ask: "Team lead", state: "listed", line: "In the skills list, but no job shows it" },
+          ]}
+          foot="Your recruiter can forward a candidate only after recording that they agreed. Mark interview, selected or rejected, and your recruiter sees it at once."
+        />
+      </AuthAside>
     </div>
   );
 }
@@ -107,7 +105,7 @@ export function ClientLoginPage() {
   });
   return (
     <>
-      <h1 className="font-display text-headline-lg text-on-surface">Employer sign-in</h1>
+      <h1 className="font-display text-headline-lg font-semibold text-on-surface">Employer sign-in</h1>
       <p className="mt-1 text-body-md text-on-surface-variant">Review the candidates your recruiter forwarded.</p>
       {formError ? <Notice tone="critical" title="Could not sign in" className="mt-5">{formError}</Notice> : null}
       <form noValidate onSubmit={onSubmit} className="mt-6 space-y-4">
@@ -168,7 +166,7 @@ export function ClientJoinPage() {
   ] as const;
   return (
     <>
-      <h1 className="font-display text-headline-lg text-on-surface">Join as {invite.data.client_name}</h1>
+      <h1 className="font-display text-headline-lg font-semibold text-on-surface">Join as {invite.data.client_name}</h1>
       <p className="mt-1 text-body-md text-on-surface-variant">
         {invite.data.vendor_company ?? "Your recruiter"} invited your team to review the candidates they forward for your roles.
       </p>
@@ -180,6 +178,7 @@ export function ClientJoinPage() {
           </Field>
         ))}
         <Button type="submit" className="w-full" loading={join.isPending}>Create account</Button>
+        <AgreeNote />
       </form>
     </>
   );

@@ -21,7 +21,7 @@ from datetime import date, datetime
 from statistics import median
 
 from app.jobs.analyzer import JobAnalysis
-from app.matching.matcher import Status, _index, _skill_status
+from app.matching.matcher import EvidenceRef, Status, _index, _skill_status, full_line
 from app.resumes.content import ResumeContent
 
 OUTCOMES_VERSION = "outcomes-v1"
@@ -149,6 +149,7 @@ class SkillDemand:
     weight: int = 0
     status: Status | None = None  # None when there is no master resume
     evidence: str | None = None  # where the master shows it, for strong/partial
+    line: str | None = None  # the line of the master that proves it, for strong
     job_titles: list[str] = field(default_factory=list)
 
 
@@ -158,6 +159,13 @@ class MarketMap:
     skills: list[SkillDemand]
     coverage: float | None  # weighted share of demand the master backs (partial = half)
     top_gap: SkillDemand | None
+
+
+def _proof(master: ResumeContent, refs: Sequence[EvidenceRef]) -> str | None:
+    """The whole line behind the evidence: a bullet where there is one, else what there is."""
+    work = [r for r in refs if r.kind in ("experience", "project")]
+    lines = (full_line(master, r.kind, r.entity_id, r.excerpt) for r in work)
+    return next((line for line in lines if line), None) or next((r.excerpt for r in work), None)
 
 
 def market_map(
@@ -182,6 +190,8 @@ def market_map(
             status, refs = _skill_status(index, d.name)
             d.status = status
             d.evidence = refs[0].label if refs else None
+            if status == "strong":
+                d.line = _proof(master, refs)
         total = sum(d.weight for d in skills)
         backed = sum(
             d.weight * {"strong": 1.0, "partial": 0.5}.get(d.status or "", 0) for d in skills
