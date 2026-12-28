@@ -1,6 +1,7 @@
 import { ChevronRight, Lightbulb, Mic, MicOff, RotateCcw, Send, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
+import { ProofIcon } from "@/components/brand/Proof";
 import { Interviewer, INTERVIEWER } from "@/components/interview/Interviewer";
 import { AiDataNote } from "@/components/system/AiDataNote";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
@@ -439,7 +440,7 @@ function Room({ session: s, firstName, ai, onBegin }: { session: PracticeSession
                     <p className="text-body-sm text-on-surface-variant">You asked: {asked.said}</p>
                     <p className="mt-1 whitespace-pre-line text-body-md text-on-surface">{asked.reply}</p>
                     {ai ? <p className="mt-2 text-body-sm text-on-surface-variant">A sample is a starting point. Say only what is true for you.</p> : null}
-                    {asked.check.length ? <p className="mt-1 text-body-sm text-warning-ink">Not from your resume: {asked.check.join(", ")}.</p> : null}
+                    {asked.check.length ? <p className="mt-1 flex items-start gap-2 text-body-sm text-on-surface"><ProofIcon state="missing" className="mt-0.5 w-6" />Not from your resume: {asked.check.join(", ")}.</p> : null}
                   </div>
                 ) : null}
                 {phase === "reviewed" ? (

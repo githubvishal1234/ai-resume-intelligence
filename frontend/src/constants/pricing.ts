@@ -3,6 +3,7 @@
  * Pro is sold through Razorpay when the deployment has billing configured, and is a waitlist
  * otherwise. The feature split below is what the backend gates.
  */
+import { PAGE } from "@/constants/pages";
 import { TEMPLATE_STYLES } from "@/constants/templates";
 
 export const CURRENCY = "INR";
@@ -21,7 +22,7 @@ export const FREE_FEATURES = [
   `All ${TEMPLATE_STYLES.length} resume and CV templates`,
   "PDF download with ATS check",
   "Import an existing resume (PDF, DOCX, TXT)",
-  "Job analyzer, match score and skill gaps",
+  `${PAGE.jobs}, match score and skill gaps`,
   "Fact-checked tailoring (rule-based)",
   "Application tracker with reminders",
   "Interview question sets and practice",

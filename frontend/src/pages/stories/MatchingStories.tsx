@@ -1,5 +1,6 @@
 import { BookOpen } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PAGE } from "@/constants/pages";
 import { useStories } from "@/hooks/useStories";
 import type { Question } from "@/services/interviewService";
 import { THEMES, type Theme } from "@/services/storyService";
@@ -43,7 +44,7 @@ export function MatchingStories({ question }: { question: Question }) {
       {matching.length === 0 ? (
         <p className="mt-1 text-body-sm text-on-surface-variant">
           No {names.toLowerCase()} story yet.{" "}
-          <Link to="/stories" className="font-semibold text-primary hover:underline">Write one in the Story Bank</Link>.
+          <Link to="/stories" className="font-semibold text-primary hover:underline">Write one in the {PAGE.stories}</Link>.
         </p>
       ) : (
         <ul className="mt-2 space-y-2">

@@ -7,7 +7,8 @@ W1. Each clip starts and ends on the portrait, so it loops, and has no sound; th
 | File | Shown while |
 |---|---|
 | `ananya.webp` | the clips load, or motion is reduced |
+| `ananya-small.webp` | the menu, in place of an icon (her face, cut from the portrait) |
 | `ananya-listen.mp4` | she listens or thinks |
 | `ananya-talk.mp4` | she speaks |
 
-To give her a new face, replace all three with files of the same names, 1280x720.
+To give her a new face, replace them all with files of the same names: 1280x720, and 72x72 for the small one.

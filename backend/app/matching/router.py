@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
+from collections import Counter
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
@@ -23,7 +24,23 @@ def get_match_service(auth: CurrentAuth, db: Annotated[Session, Depends(get_db)]
 Service = Annotated[MatchService, Depends(get_match_service)]
 
 
+def _mark(requirement: dict[str, Any]) -> str:
+    """How far the resume proves a requirement (same rule: proofOf in Proof.tsx).
+
+    Only listed: named in the skills or the summary, and nowhere else. Anything between that and
+    proven is partly met: one skill of two, too few years, or met by similar words alone.
+    """
+    status, evidence = requirement["status"], requirement["evidence"]
+    if status == "missing":
+        return "missing"
+    if status == "strong" and evidence:
+        return "proven"
+    named_only = evidence and all(e["kind"] in ("skill", "summary") for e in evidence)
+    return "listed" if named_only else "partly"
+
+
 def _summary(row: JobMatch, job: Job, resume: Resume) -> MatchSummaryOut:
+    marks = Counter(_mark(r) for r in row.result["requirements"])
     return MatchSummaryOut(
         id=row.id,
         job_id=job.id,
@@ -36,6 +53,10 @@ def _summary(row: JobMatch, job: Job, resume: Resume) -> MatchSummaryOut:
         method_version=row.method_version,
         created_at=row.created_at,
         stale=is_stale(row, job, resume),
+        proven=marks["proven"],
+        partly=marks["partly"],
+        listed=marks["listed"],
+        missing=marks["missing"],
     )
 
 

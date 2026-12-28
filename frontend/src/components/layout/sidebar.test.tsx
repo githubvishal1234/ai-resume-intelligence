@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { PAGE } from "@/constants/pages";
 import { mockApi, renderApp, SESSION } from "@/test/utils";
 
 afterEach(() => localStorage.removeItem("sidebar-collapsed"));
@@ -20,8 +21,8 @@ describe("Sidebar", () => {
 
     await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(localStorage.getItem("sidebar-collapsed")).toBe("1");
-    const findJobs = within(sidebar).getByRole("link", { name: "Find Jobs" });
-    expect(findJobs).toHaveAttribute("title", "Find Jobs");
+    const findJobs = within(sidebar).getByRole("link", { name: PAGE.findJobs });
+    expect(findJobs).toHaveAttribute("title", PAGE.findJobs);
     expect(within(sidebar).queryByText("by Cortracker")).not.toBeInTheDocument();
     unmount();
 

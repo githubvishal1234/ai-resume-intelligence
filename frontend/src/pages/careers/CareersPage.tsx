@@ -3,6 +3,8 @@ import { CheckCircle2, MapPin } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { BrandMark } from "@/components/layout/BrandMark";
+import { LegalLinks } from "@/components/layout/LegalLinks";
+import { PRODUCT_NAME } from "@/constants/branding";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -42,6 +44,7 @@ export function CareersPage() {
         ) : (
           <JobAndForm token={token} job={job.data} />
         )}
+        <p className="mt-10 border-t border-hairline pt-4 text-body-sm text-on-surface-variant">How {PRODUCT_NAME} handles your details: <LegalLinks /></p>
       </main>
     </div>
   );

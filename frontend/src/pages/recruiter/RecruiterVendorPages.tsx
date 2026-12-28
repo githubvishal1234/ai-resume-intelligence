@@ -35,7 +35,7 @@ export function RecruiterClientsPage() {
         <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
           <div className="min-w-60 flex-1">
             <Field label="Add a client company">
-              {({ id }) => <Input id={id} value={name} maxLength={200} placeholder="e.g. Northwind Retail" onChange={(e) => setName(e.target.value)} />}
+              {({ id }) => <Input id={id} value={name} maxLength={200} placeholder="e.g. Kaveri Retail" onChange={(e) => setName(e.target.value)} />}
             </Field>
           </div>
           <Button type="submit" icon={<Plus className="size-4" aria-hidden />} loading={create.isPending} disabledReason={name.trim() ? undefined : "Enter the company's name."}>

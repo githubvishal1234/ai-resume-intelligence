@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
+import { AgreeNote } from "@/components/layout/LegalLinks";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
@@ -53,8 +54,8 @@ export function RegisterPage() {
 
   return (
     <>
-      <h1 className="font-display text-headline-lg text-on-surface">Create your account</h1>
-      <p className="mt-1 text-body-md text-on-surface-variant">Only you can see your resumes. With AI on, their text goes to our AI provider to be read and rewritten.</p>
+      <h1 className="font-display text-headline-lg font-semibold text-on-surface">Create your account</h1>
+      <p className="mt-1 text-body-md text-on-surface-variant">No other user can see your resumes. With AI on, their text goes to our AI provider to be read and rewritten.</p>
       {wantsPro ? (
         <Notice tone="info" title="Joining the Pro waitlist" className="mt-5">
           Start with a free account. Next, you'll confirm your place on the waitlist. No payment now.
@@ -103,6 +104,7 @@ export function RegisterPage() {
         <Button type="submit" className="w-full" loading={registerUser.isPending}>
           Create account
         </Button>
+        <AgreeNote />
       </form>
       <p className="mt-6 text-center text-body-md text-on-surface-variant">
         Already have an account?{" "}

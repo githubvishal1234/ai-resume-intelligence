@@ -1,3 +1,4 @@
+import { ProofIcon } from "@/components/brand/Proof";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Check, CheckCheck, PenLine, Plus, Sparkles, Target, Trash2, X } from "lucide-react";
 import { useId, useState } from "react";
@@ -10,6 +11,7 @@ import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { AiProgress } from "@/components/ui/AiProgress";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useResume } from "@/hooks/useResumes";
 import {
   useAcceptClean,
@@ -64,7 +66,7 @@ function Review({ session: s }: { session: Session }) {
       <PageHeader
         title={`Tailor for ${s.job_title}`}
         description={`${accepted} of ${s.changes.length} changes accepted · based on ${from}`}
-        back={{ to: "/tailor", label: "Tailor Resume" }}
+        back={{ to: "/tailor", label: PAGE.tailor }}
       />
       {s.master_current_version !== s.base_version && draft ? (
         <Notice tone="warning" title="Your master resume changed" className="mb-4">
@@ -154,14 +156,14 @@ function ChangeCard({ session, change: c, index }: { session: Session; change: T
       {c.evidence.length ? (
         <details className="mt-3">
           <summary className="cursor-pointer py-1 text-label-md text-primary">Evidence from your resume</summary>
-          <EvidenceList evidence={c.evidence} />
+          <EvidenceList evidence={c.evidence} proven={!c.flags.length && c.requirements.length > 0} />
         </details>
       ) : null}
       {blocking.length ? (
         <Notice tone="critical" title="Not in your master resume" className="mt-4">
-          <ul className="list-disc space-y-1 pl-5">
+          <ul className="space-y-1">
             {blocking.map((f) => (
-              <li key={`${f.kind}-${f.value}`}>{f.message}</li>
+              <li key={`${f.kind}-${f.value}`} className="flex items-start gap-2"><ProofIcon state="missing" className="mt-1 w-6" />{f.message}</li>
             ))}
           </ul>
           <p className="mt-2">Edit the text to remove these, or reject the change.</p>
@@ -538,7 +540,7 @@ function MissingSkills({ session: s }: { session: Session }) {
       </ul>
       <p className="mt-3 text-body-sm text-on-surface-variant">
         Only add skills you really have; interviewers will ask about them. Don&apos;t have one yet? The{" "}
-        <Link to="/proofs" className="font-semibold text-primary underline">Proof Board</Link> helps you build evidence for it.
+        <Link to="/proofs" className="font-semibold text-primary underline">{PAGE.proofs}</Link> helps you build evidence for it.
       </p>
     </Card>
   );

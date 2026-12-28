@@ -1,8 +1,9 @@
-import { ArrowRight, BriefcaseBusiness, Check, type FileText, ScanSearch, Sparkles, UploadCloud } from "lucide-react";
+import { BriefcaseBusiness, Check, type FileText, ScanSearch, Sparkles, UploadCloud } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useApplicationList } from "@/hooks/useApplications";
 import { useMarket, useOutcomes } from "@/hooks/useInsights";
 import { useMasterSummary } from "@/hooks/useResumes";
@@ -10,17 +11,18 @@ import { useSession } from "@/hooks/useSession";
 import { useTailoringList } from "@/hooks/useTailoring";
 import { cn } from "@/lib/cn";
 import { formatDay, StatusPill } from "@/pages/applications/status";
-import { AtAGlance } from "@/pages/dashboard/AtAGlance";
+import { ProofPanel } from "@/pages/dashboard/ProofPanel";
 import { PageHeader } from "@/pages/resumes/common";
 import { CLOSED } from "@/services/applicationService";
+import type { Outcomes } from "@/services/insightsService";
 
-const NEXT_STEPS: { title: string; body: string; phase: number; to: string }[] = [
-  { title: "Create your master resume", body: "Build it in a few minutes with the quick builder, or upload the one you have.", phase: 2, to: "/resumes/new" },
-  { title: "Analyze a job description", body: "Paste or upload a posting to extract its requirements.", phase: 3, to: "/jobs/new" },
-  { title: "Match your resume to a job", body: "See which requirements your resume shows evidence for, and where the gaps are.", phase: 4, to: "/match" },
-  { title: "Tailor with evidence", body: "Every proposed change is checked against your master resume.", phase: 5, to: "/tailor" },
-  { title: "Track your applications", body: "Record the resume version you sent and get follow-up reminders.", phase: 7, to: "/applications" },
-  { title: "Prepare for the interview", body: "Practice questions built from the job, your evidence and your gaps.", phase: 8, to: "/interview" },
+const NEXT_STEPS: { title: string; body: string; phase: number; to: string; page: string }[] = [
+  { title: "Create your master resume", body: "Build it in a few minutes with the quick builder, or upload the one you have.", phase: 2, to: "/resumes/new", page: PAGE.quick },
+  { title: "Analyze a job description", body: "Paste or upload a posting to extract its requirements.", phase: 3, to: "/jobs/new", page: PAGE.jobs },
+  { title: "Match your resume to a job", body: "See which requirements your resume shows evidence for, and where the gaps are.", phase: 4, to: "/match", page: PAGE.match },
+  { title: "Tailor with evidence", body: "Every proposed change is checked against your master resume.", phase: 5, to: "/tailor", page: PAGE.tailor },
+  { title: "Track your applications", body: "Record the resume version you sent and get follow-up reminders.", phase: 7, to: "/applications", page: PAGE.applications },
+  { title: "Prepare for the interview", body: "Practice questions built from the job, your evidence and your gaps.", phase: 8, to: "/interview", page: PAGE.interview },
 ];
 
 export function DashboardPage() {
@@ -37,7 +39,7 @@ export function DashboardPage() {
   };
   const steps = NEXT_STEPS.map((step) =>
     step.phase === 2 && master
-      ? { ...step, title: "Your master resume", body: `Version ${master.current_version}. Keep it current; every tailored resume starts here.`, to: `/resumes/${master.id}` }
+      ? { ...step, title: "Your master resume", body: `Version ${master.current_version}. Keep it current; every tailored resume starts here.`, to: `/resumes/${master.id}`, page: PAGE.resumes }
       : step,
   );
   const doneCount = steps.filter((s) => done[s.phase]).length;
@@ -67,7 +69,7 @@ export function DashboardPage() {
         }
       />
 
-      <AtAGlance />
+      <ProofPanel />
 
       <div className="grid items-start gap-6 xl:grid-cols-5">
         <Card padded={false} className="xl:col-span-3" aria-labelledby="steps-title">
@@ -79,7 +81,7 @@ export function DashboardPage() {
             />
           </div>
           <ol className="divide-y divide-hairline border-t border-hairline">
-            {steps.map(({ title, body, phase, to }, index) => (
+            {steps.map(({ title, body, phase, to, page }, index) => (
               <li key={phase} className="group relative flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-surface-container-low sm:px-6">
                 <span
                   className={cn(
@@ -94,21 +96,21 @@ export function DashboardPage() {
                     {title}
                     {done[phase] ? <span className="sr-only"> (done)</span> : null}
                   </Link>
-                  <p className="text-body-md text-on-surface-variant sm:truncate">{body}</p>
+                  <p className="text-body-md text-on-surface-variant">{body}</p>
                 </div>
-                <ArrowRight className="size-4 shrink-0 text-outline transition-transform group-hover:translate-x-0.5 group-hover:text-on-surface" aria-hidden />
+                <span className="shrink-0 text-body-sm text-on-surface-variant group-hover:text-primary max-sm:hidden">{page}</span>
               </li>
             ))}
           </ol>
         </Card>
-        <OpenApplications />
+        <OpenApplications outcomes={outcomes.data} />
       </div>
     </div>
   );
 }
 
-/** The five newest open applications, each with its follow-up date. */
-function OpenApplications() {
+/** The five newest open applications, each with its follow-up date, and how many got a reply. */
+function OpenApplications({ outcomes }: { outcomes: Outcomes | undefined }) {
   const list = useApplicationList();
   const open = (list.data ?? []).filter((a) => !CLOSED.has(a.status)).slice(0, 5);
   const pad = "px-5 pb-5 sm:px-6";
@@ -166,6 +168,12 @@ function OpenApplications() {
           ))}
         </ul>
       )}
+      {outcomes?.total.sent ? (
+        <p className="border-t border-hairline px-5 py-3.5 text-body-md text-on-surface-variant sm:px-6">
+          {outcomes.total.responded} of the {outcomes.total.sent} you sent got a reply.{" "}
+          <Link to="/insights" className="font-medium text-primary underline-offset-4 hover:underline">See which resume works</Link>
+        </p>
+      ) : null}
     </Card>
   );
 }

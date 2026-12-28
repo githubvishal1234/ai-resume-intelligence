@@ -26,7 +26,7 @@ describe("Template gallery", () => {
     expect(screen.getByRole("link", { name: /Banner · Teal/ })).toHaveAttribute("href", "/resumes/new?template=banner-teal&font=Carlito");
 
     await user.click(screen.getByRole("radio", { name: "CVs" }));
-    expect(screen.getByRole("link", { name: /Academic CV/ })).toHaveAttribute("href", "/cv-builder?template=cv-academic&font=Carlito");
+    expect(screen.getByRole("link", { name: /Use this template: Academic CV/ })).toHaveAttribute("href", "/cv-builder?template=cv-academic&font=Carlito");
   }, 20_000); // role queries over 81 full-page previews are slow in jsdom when the suite runs in parallel
 });
 

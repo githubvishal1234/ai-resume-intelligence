@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useDeleteControls } from "@/hooks/useDeleteControls";
 import { JOB_DELETE_NOTE, useDeleteJob, useJobList } from "@/hooks/useJobs";
 import type { JobSummary } from "@/services/jobService";
@@ -19,7 +20,7 @@ export function JobsPage() {
   return (
     <div>
       <PageHeader
-        title="Job Analyzer"
+        title={PAGE.jobs}
         description="Saved job descriptions and what each one asks for."
         actions={
           list.data.length ? (

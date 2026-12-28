@@ -7,6 +7,7 @@ import { Select, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import {
   useAddApplicationNote,
   useApplication,
@@ -16,6 +17,7 @@ import {
   useSetApplicationStatus,
   useUpdateApplication,
 } from "@/hooks/useApplications";
+import { useMatchList } from "@/hooks/useMatches";
 import { cn } from "@/lib/cn";
 import {
   CLOSED,
@@ -26,6 +28,7 @@ import {
   type ApplicationStatus,
   type ApplicationSummary,
 } from "@/services/applicationService";
+import { ProofCounts } from "@/pages/match/common";
 import { formatDate, PageHeader } from "@/pages/resumes/common";
 import { ApplicationForm, toValues } from "./ApplicationForm";
 import { formatDay, StatusPill } from "./status";
@@ -55,7 +58,7 @@ export function ApplicationsPage() {
   return (
     <div>
       <PageHeader
-        title="Applications"
+        title={PAGE.applications}
         description="Every job you're pursuing, the resume version you sent, and what happened next."
         actions={all.length ? addButton : null}
       />
@@ -104,6 +107,9 @@ export function ApplicationsPage() {
 }
 
 function ApplicationCard({ application: a }: { application: ApplicationSummary }) {
+  const match = useMatchList().data?.find((m) => m.job_id === a.job_id);
+  // The job's latest match can be of another resume than the one that was sent, or of another version.
+  const same = match?.resume_id === a.resume_id && match?.resume_version === a.resume_version;
   return (
     <Card className="lift relative">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -119,6 +125,7 @@ function ApplicationCard({ application: a }: { application: ApplicationSummary }
             {a.applied_on ? `Applied ${formatDay(a.applied_on)}` : `Added ${formatDate(a.created_at)}`}
             {a.resume_title ? ` · ${a.resume_title} v${a.resume_version}` : ""}
           </p>
+          {match ? <ProofCounts match={match} named={!same} /> : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {a.follow_up_due ? (
@@ -128,6 +135,7 @@ function ApplicationCard({ application: a }: { application: ApplicationSummary }
           ) : a.follow_up_on && !CLOSED.has(a.status) ? (
             <Pill>Follow up {formatDay(a.follow_up_on)}</Pill>
           ) : null}
+          {match?.stale ? <Pill tone="missing">Match out of date</Pill> : null}
           <StatusPill status={a.status} />
         </div>
       </div>
@@ -142,7 +150,7 @@ export function ApplicationNewPage() {
   const navigate = useNavigate();
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Track an application" back={{ to: "/applications", label: "Applications" }} />
+      <PageHeader title="Track an application" back={{ to: "/applications", label: PAGE.applications }} />
       <Card>
         <ApplicationForm
           initial={toValues(undefined, params.get("job") ?? undefined)}
@@ -172,7 +180,7 @@ export function ApplicationDetailPage() {
       <PageHeader
         title={a.role}
         description={a.company}
-        back={{ to: "/applications", label: "Applications" }}
+        back={{ to: "/applications", label: PAGE.applications }}
         actions={
           editing ? null : (
             <Button variant="secondary" icon={<PenLine className="size-4" aria-hidden />} onClick={() => setEditing(true)}>

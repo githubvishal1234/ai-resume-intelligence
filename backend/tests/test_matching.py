@@ -160,6 +160,12 @@ def test_match_snapshot_and_master_is_unchanged(user_client: TestClient) -> None
     latest = user_client.get(f"/api/v1/jobs/{job['id']}/matches/latest").json()
     assert latest["id"] == body["id"]
     listed = user_client.get("/api/v1/matches").json()
+    asked = body["result"]["requirements"]
+    marks = ("proven", "partly", "listed", "missing")
+    assert sum(listed[0][mark] for mark in marks) == len(asked)
+    assert listed[0]["proven"] == sum(
+        r["status"] == "strong" and bool(r["evidence"]) for r in asked
+    )
     assert [m["job_id"] for m in listed] == [job["id"]]
     assert listed[0]["job_title"] == job["title"]
 

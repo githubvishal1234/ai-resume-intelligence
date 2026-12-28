@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/Card";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { DEFAULT_TEMPLATE, TEMPLATE_STYLES } from "@/constants/templates";
 import { useCreateResume, useMasterSummary, useResume, useSaveContent } from "@/hooks/useResumes";
 import { useProfilePhoto } from "@/hooks/useProfilePhoto";
@@ -81,7 +82,7 @@ function WrittenOut({ saved: { id, doc, template, font, skills } }: { saved: Sav
   const photo = useProfilePhoto();
   return (
     <>
-      <PageHeader title="Quick Resume Builder" description="Your resume is saved. Its PDF is next." />
+      <PageHeader title={PAGE.quick} description="Your resume is saved. Its PDF is next." />
       <AgentStage
         before={doc}
         design={{ template, font, skillsTable: skills === "table", photoUrl: photo.url }}
@@ -198,13 +199,13 @@ function Builder({ templates, userId, onSaved, master }: BuilderProps & { master
   return (
     <div className="pb-28 md:pb-20">
       <PageHeader
-        title="Quick Resume Builder"
+        title={PAGE.quick}
         description={
           master
             ? `Editing your master resume (version ${master.current_version}). Saving creates version ${master.current_version + 1}.`
             : "Eight short steps with a live preview. Your progress is kept in this browser until you save."
         }
-        back={{ to: "/resumes", label: "My Resumes" }}
+        back={{ to: "/resumes", label: PAGE.resumes }}
         actions={!master && !isBlank(doc) ? <Button variant="ghost" size="sm" onClick={startOver}>Start over</Button> : null}
       />
 
@@ -614,7 +615,7 @@ function FinishStep({ doc, master, title, skipped, onTitle, onGo }: {
     <div className="space-y-6">
       {!master ? (
         <div className="max-w-md">
-          <Text label="Resume title" hint="Only you see this, in My Resumes." value={title} onChange={onTitle} />
+          <Text label="Resume title" hint={`Only you see this, in your ${PAGE.resumes}.`} value={title} onChange={onTitle} />
         </div>
       ) : null}
       <div>

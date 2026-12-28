@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { PAGE } from "@/constants/pages";
 import { CAPS, mockApi, renderApp, SESSION } from "@/test/utils";
 
 const JOB_ID = "33333333-3333-4333-8333-333333333333";
@@ -94,7 +95,7 @@ describe("Job Analyzer", () => {
     mockApi([me, { path: "/jobs", body: [] }]);
     renderApp("/jobs");
     expect(await screen.findByText("No jobs yet")).toBeInTheDocument();
-    const nav = screen.getAllByRole("link", { name: /Job Analyzer/ });
+    const nav = screen.getAllByRole("link", { name: PAGE.jobs });
     expect(nav[0]).toHaveAttribute("href", "/jobs");
   });
 

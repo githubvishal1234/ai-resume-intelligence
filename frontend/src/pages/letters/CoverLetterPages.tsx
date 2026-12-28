@@ -9,6 +9,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useCreateLetter, useDeleteLetter, useLetter, useLetterList, useRegenerateLetter, useUpdateLetter } from "@/hooks/useCoverLetters";
 import { useJobList } from "@/hooks/useJobs";
 import { useResume, useResumeList } from "@/hooks/useResumes";
@@ -27,7 +28,7 @@ export function CoverLettersPage() {
   return (
     <div>
       <PageHeader
-        title="Cover Letter Builder"
+        title={PAGE.letters}
         description="A first draft from your own resume, matched to the job: every claim in it is a line you already wrote."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -178,7 +179,7 @@ function Editor({ letter }: { letter: Letter }) {
       <PageHeader
         title={draft.title || "Cover letter"}
         description={`Edited ${formatDate(letter.updated_at)} · ${words} words`}
-        back={{ to: "/cover-letters", label: "Cover letters" }}
+        back={{ to: "/cover-letters", label: PAGE.letters }}
         actions={
           <>
             <Button variant="primary" loading={save.isPending} disabledReason={dirty ? undefined : "No changes to save"} onClick={() => save.mutate(draft)} icon={<Save className="size-4" aria-hidden />}>

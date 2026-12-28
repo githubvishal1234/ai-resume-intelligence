@@ -6,7 +6,7 @@
 2. Start SQL Server, the backend and the frontend ([RUN.md](RUN.md), section 5). Open http://localhost:5173.
 3. Check the keys in `backend/.env` (never show this file on screen):
    - `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` (Groq): tailoring, cover letters, the assistant.
-   - `JSEARCH_API_KEY`: live openings on Find Jobs.
+   - `JSEARCH_API_KEY`: live openings on Jobs That Fit.
    - Settings shows how many AI requests you have used today. Each account gets `AI_DAILY_LIMIT_PER_USER` (100) AI requests a day.
 4. Sign in with your demo account and run the whole flow once. This also warms up the AI provider.
 5. Keep these ready: a resume PDF or DOCX, and one real job description copied from a posting.
@@ -56,29 +56,29 @@ Email alerts (forwarded profile, client decision, new client role) need `EMAIL_P
 
 | # | Screen | What to show | What to say |
 |---|---|---|---|
-| 1 | Dashboard | The three steps: your resume → a job → apply | One verified master resume drives everything. |
-| 2 | My Resumes → Upload | Import the PDF, check the parsed fields, **Save as master resume** | It reads the file. Nothing is invented. You confirm every field. |
-| 3 | Resume Analysis | The score and the fixes | It explains why, with rules you can check. |
-| 4 | Find Jobs | Live openings for the master resume. Set **Job type: Full time**, **Work mode: Remote**. Open the LinkedIn, Naukri and Indeed buttons. | Ranked by skills your resume already proves. Missing skills are shown per job. |
-| 5 | Job Analyzer → New | Paste the job description | Pulls out the requirements, skills and seniority. |
-| 6 | Job Match | Score, matched evidence and gaps | Every point links back to a line of your resume. |
-| 7 | Tailor Resume | Run it, accept or reject each change, finalize | Each change is checked against the master. It can't claim what you haven't done. |
-| 8 | Find Jobs → tailored resume | Pick the tailored resume | It searches for the role it was tailored for. |
-| 9 | Apply Assist | From a listing: tailor, cover letter, saved answers, open the posting, **I've applied** | You stay in control. You submit the form, and it is tracked with a follow-up date. |
-| 10 | Applications | The pipeline and the follow-up | It's tracked without a spreadsheet. |
+| 1 | My Career Desk | The three steps: get ready → find & match → apply & practice | One verified master resume drives everything. |
+| 2 | Resume Locker → Upload | Import the PDF, check the parsed fields, **Save as master resume** | It reads the file. Nothing is invented. You confirm every field. |
+| 3 | Resume Health Check | The score and the fixes | It explains why, with rules you can check. |
+| 4 | Jobs That Fit | Live openings for the master resume. Set **Job type: Full time**, **Work mode: Remote**. Open the LinkedIn, Naukri and Indeed buttons. | Ranked by skills your resume already proves. Missing skills are shown per job. |
+| 5 | Job Explainer → New | Paste the job description | Pulls out the requirements, skills and seniority. |
+| 6 | My Job Scorecard | Score, matched evidence and gaps | Every point links back to a line of your resume. |
+| 7 | Rewrite for a Job | Run it, accept or reject each change, finalize | Each change is checked against the master. It can't claim what you haven't done. |
+| 8 | Jobs That Fit → tailored resume | Pick the tailored resume | It searches for the role it was tailored for. |
+| 9 | Application Pack | From a listing: tailor, cover letter, saved answers, open the posting, **I've applied** | You stay in control. You submit the form, and it is tracked with a follow-up date. |
+| 10 | Where I Applied | The pipeline and the follow-up | It's tracked without a spreadsheet. |
 | 11 | **Ask AI** (header) | "Which skills am I missing for my saved jobs?" | Answers from your own data, with links to the right page. |
-| 12 | Interview Prep / Story Bank | Questions for the saved job | Prep comes from the same evidence. |
+| 12 | Practice with Ananya / Story Bank | Questions for the saved job | Prep comes from the same evidence. |
 
 ## If something goes wrong
 
 - **The AI is slow or fails:** wait for it, or press *Try again*. The rule-based parts (import, analysis, match) never need AI.
-- **Find Jobs shows "isn't set up yet":** the JSearch key is missing, or the backend wasn't restarted after you added it. The job-site buttons still work.
+- **Jobs That Fit shows "isn't set up yet":** the JSearch key is missing, or the backend wasn't restarted after you added it. The job-site buttons still work.
 - **An exact title finds nothing:** the page widens the search and says so.
 - **Indeed or Glassdoor shows a robot check:** those sites check new browsers. Click through it, or use LinkedIn or Naukri instead.
 - **"You have used all of today's AI requests":** sign in with a second demo account, or raise `AI_DAILY_LIMIT_PER_USER` and restart the backend.
 
 ## Questions to expect
 
-- *Does it auto-apply?* No, on purpose. Job sites forbid bots, and blind applying hurts response rates. Apply Assist prepares everything, and you press submit.
+- *Does it auto-apply?* No, on purpose. Job sites forbid bots, and blind applying hurts response rates. The Application Pack prepares everything, and you press submit.
 - *Where do the jobs come from?* JSearch, which collects live openings through Google for Jobs. LinkedIn, Naukri, Indeed and the others open as their own searches. The app never scrapes them.
 - *Is my data sent anywhere?* Only to the AI provider when you press an AI button, and the app says so first.

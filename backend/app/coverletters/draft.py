@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.matching.matcher import MatchResult
+from app.matching.matcher import MatchResult, full_line
 from app.resumes.content import ResumeContent
 from app.skills.vocabulary import canonical
 
@@ -57,25 +57,6 @@ def _as_clause(bullet: str) -> str:
     return "one result: " + b
 
 
-def _full_line(resume: ResumeContent, kind: str, entity_id: str | None, excerpt: str) -> str | None:
-    """The complete bullet behind a (possibly truncated) excerpt, or None if it is not a bullet.
-
-    Evidence can also be a role's dates or title (for years of experience); those are not
-    achievements and are never quoted as one.
-    """
-    stem = excerpt.rstrip("…").strip()
-    pools: list[list[str]] = []
-    if kind == "experience":
-        pools = [e.bullets for e in resume.experience if e.id == entity_id]
-    elif kind == "project":
-        pools = [p.bullets + [p.description] for p in resume.projects if p.id == entity_id]
-    for pool in pools:
-        for line in pool:
-            if line and line.strip().startswith(stem[:60]):
-                return line.strip()
-    return None
-
-
 def _lead_in(requirement: str) -> str:
     """Lowercase the first letter for mid-sentence use, unless it starts a name ("Kubernetes")."""
     first = requirement.split(" ", 1)[0].strip(",.;:")
@@ -107,7 +88,7 @@ def draft_letter(
             ref = next((e for e in req.evidence if e.kind in ("experience", "project")), None)
             if ref is None:
                 continue
-            line = _full_line(resume, ref.kind, ref.entity_id, ref.excerpt)
+            line = full_line(resume, ref.kind, ref.entity_id, ref.excerpt)
             if line is None or line in used:
                 continue
             used.add(line)

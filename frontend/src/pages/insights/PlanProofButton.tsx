@@ -1,5 +1,6 @@
 import { Hammer } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PAGE } from "@/constants/pages";
 import { useCreateProof, useProofs } from "@/hooks/useInsights";
 
 /** "Plan a proof" for one skill gap; once planned, a link to the Proof Board instead. */
@@ -10,7 +11,7 @@ export function PlanProofButton({ skill, jobId }: { skill: string; jobId?: strin
   if (planned) {
     return (
       <Link to="/proofs" className="inline-flex min-h-6 items-center gap-1 text-label-md text-success-ink hover:underline">
-        <Hammer className="size-3.5" aria-hidden /> On your Proof Board
+        <Hammer className="size-3.5" aria-hidden /> On your {PAGE.proofs}
       </Link>
     );
   }

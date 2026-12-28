@@ -12,6 +12,7 @@ import { Field, Input } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Pill, type PillTone } from "@/components/ui/Pill";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { JOB_DELETE_NOTE, useAiAnalyzeJob, useDeleteJob, useJob, useReanalyzeJob, useUpdateJob } from "@/hooks/useJobs";
 import { applyServerErrors } from "@/lib/formErrors";
@@ -45,14 +46,14 @@ export function JobDetailPage() {
       <PageHeader
         title={j.title}
         description={[j.company, j.location].filter(Boolean).join(" · ") || undefined}
-        back={{ to: "/jobs", label: "Jobs" }}
+        back={{ to: "/jobs", label: PAGE.jobs }}
         actions={
           <>
             <ButtonLink to={`/jobs/${j.id}/match`} variant="primary">
               <GitCompareArrows className="size-4" aria-hidden /> Match my resume
             </ButtonLink>
             <ButtonLink to={`/apply?job=${j.id}`}>
-              <Send className="size-4" aria-hidden /> Apply Assist
+              <Send className="size-4" aria-hidden /> {PAGE.apply}
             </ButtonLink>
             <ButtonLink to={`/tailor?job=${j.id}`}>
               <Sparkles className="size-4" aria-hidden /> Tailor

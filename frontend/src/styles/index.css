@@ -42,6 +42,8 @@
   --color-secondary-container: #f0efed;
   --color-accent: #f59e0b;
   --color-on-accent: #1c1917;
+  /* The proof mark (components/brand/Proof.tsx) and nothing else: this amber always means "proven". */
+  --color-proof: #d97706;
 
   /* Semantic status (fg / surface / border / ink) */
   --color-success: #15803d;
@@ -281,12 +283,13 @@
   --color-secondary-container: #272d29;
   --color-accent: #f59e0b;
   --color-on-accent: #1c1917;
+  --color-proof: #fbbf24;
 
   --color-success: #4ade9f;
   --color-success-surface: #0c2618;
   --color-success-border: #1d5a3a;
   --color-success-ink: #a7f3d0;
-  --color-warning: #fbbf24;
+  --color-warning: #fb923c; /* orange, so that it is not taken for the proof mark's amber */
   --color-warning-surface: #2e2410;
   --color-warning-border: #6b4f12;
   --color-warning-ink: #fde68a;
@@ -333,6 +336,10 @@
     outline-offset: 2px;
     box-shadow: var(--shadow-focus);
   }
+  /* The brand green is too close to the green of the ring. */
+  .bg-band :is(a, button, summary):focus-visible {
+    outline-color: #ffffff;
+  }
   /* Tabular figures for every quantitative readout. */
   .tnum {
     font-variant-numeric: tabular-nums;
@@ -354,6 +361,135 @@
   }
   details[open]::details-content {
     height: auto;
+  }
+}
+
+/* The proof mark under words: a line drawn along the bottom of the letters that turns into the
+   logo's tick. The tick starts where the line ends, at the same height and thickness. */
+.proof,
+.proof-rows {
+  overflow-wrap: anywhere; /* a web address, or text without spaces */
+}
+.proof {
+  --weight: 0.13; /* of the size of the letters */
+  --thick: calc(var(--weight) * 1em);
+}
+:is(h1, h2) .proof {
+  --weight: 0.1;
+}
+.proof-line,
+.proof-line-listed,
+.proof-line-missing {
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% var(--thick);
+}
+.proof-line {
+  background-image: linear-gradient(var(--color-proof), var(--color-proof));
+}
+.proof-line-listed {
+  background-image: linear-gradient(var(--color-outline-variant), var(--color-outline-variant));
+}
+.proof-line-missing {
+  background-image: linear-gradient(to right, var(--color-critical) 58%, transparent 58%);
+  background-repeat: repeat-x;
+  background-size: 0.55em var(--thick);
+}
+.proof-tick {
+  display: inline;
+  width: 0.8em;
+  height: 1em;
+  margin-left: -0.01em;
+  overflow: visible;
+  vertical-align: -0.35em;
+  stroke: var(--color-proof);
+  stroke-width: calc(var(--weight) * 100); /* the drawing is 100 units to the size of the letters */
+}
+/* Drawn once: the line, then its last word, then the tick. The finished state is the plain one. */
+.proof-draw .proof-line {
+  animation: proof-line 0.45s ease-in 0.3s backwards;
+}
+.proof-draw .whitespace-nowrap .proof-line {
+  animation-duration: 0.2s;
+  animation-timing-function: linear;
+  animation-delay: 0.75s;
+}
+.proof-draw .proof-tick path {
+  stroke-dasharray: 1;
+  animation: proof-tick 0.3s ease-out 0.95s backwards;
+}
+@keyframes proof-line {
+  from {
+    background-size: 0 var(--thick);
+  }
+}
+@keyframes proof-tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* A sheet of paper: white with dark ink in both themes, like the resumes themselves. */
+.paper {
+  --color-on-surface: #0c0f0e;
+  --color-on-surface-variant: #57534e;
+  --color-outline: #78716c;
+  --color-outline-variant: #d6d3d1;
+  --color-hairline: #e7e5e4;
+  --color-critical: #d92d20;
+  --color-proof: #d97706;
+  background: #ffffff;
+  color: var(--color-on-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 28px 56px -28px rgba(0, 0, 0, 0.55);
+}
+
+/* The home page: headings in one colour, on the left. */
+.landing-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.5rem + 1.9vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+/* The mark at the size of the page: a line down the side of the steps, which turns into the tick
+   beside the next heading (MeetAnanya draws the tick). */
+.proof-spine,
+.proof-end {
+  position: relative;
+  padding-left: 2.5rem;
+}
+.proof-spine::before {
+  content: "";
+  position: absolute;
+  inset: 0.75rem auto 0 0;
+  width: 4px;
+  border-radius: 4px 4px 0 0;
+  background: var(--color-proof);
+}
+@media (width >= 64rem) {
+  .proof-spine,
+  .proof-end {
+    padding-left: 4rem;
+  }
+}
+
+/* Asks and the lines that prove them. Side by side where there is room, else one below the other. */
+.proof-rows {
+  container-type: inline-size;
+}
+.proof-rows > li {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.75rem;
+}
+.proof-rows > li + li {
+  border-top: 1px solid var(--color-hairline);
+}
+@container (width >= 30rem) {
+  .proof-rows > li {
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+    gap: 1.25rem;
   }
 }
 

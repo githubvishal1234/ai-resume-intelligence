@@ -98,7 +98,7 @@ The frontend forwards `/api` requests to the backend on port 8000, so both termi
 2. Pick a template, then fill in the short steps. The preview on the right updates as you type.
 3. On **Summary**, click **Draft it from my entries** for a first draft built from what you entered.
 4. On **Finish**, fix anything the checklist flags, then click **Save and get my PDF**.
-5. On the Resume Builder page, try other templates and click **Download PDF**.
+5. On the Design & Download page, try other templates and click **Download PDF**.
 
 ## 5. Next time
 

@@ -26,6 +26,11 @@ class MatchSummaryOut(BaseModel):
     created_at: datetime
     # True when the resume has a newer version, or the job or matcher rules changed since.
     stale: bool
+    # Of what the job asks for: shown by a line of the resume, met in part, only named, or missing.
+    proven: int
+    partly: int
+    listed: int
+    missing: int
 
 
 class MatchOut(MatchSummaryOut):

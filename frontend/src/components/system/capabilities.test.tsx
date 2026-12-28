@@ -29,13 +29,13 @@ describe("AI data notice", () => {
 
   it("names the provider where a resume is pasted", async () => {
     await page(true);
-    expect(await screen.findByText("AI features send this text to Groq")).toBeInTheDocument();
+    expect(await screen.findByText("AI features send text to Groq")).toBeInTheDocument();
     expect(screen.getByText(/get their permission first/)).toBeInTheDocument();
   });
 
   it("stays hidden while AI is off", async () => {
     await page(false);
-    expect(screen.queryByText(/AI features send this text/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI features send text/)).not.toBeInTheDocument();
   });
 });
 

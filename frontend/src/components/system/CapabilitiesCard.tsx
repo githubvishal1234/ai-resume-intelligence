@@ -49,7 +49,7 @@ export function CapabilitiesCard() {
             ok={caps.data.ai.configured}
             detail={
               caps.data.ai.configured
-                ? `When you use an AI button, the text involved is sent to ${providerName(caps.data.ai.provider)}.`
+                ? `When you use an AI feature, the text involved is sent to ${providerName(caps.data.ai.provider)}. Some checks run by themselves, for example when you change a suggestion.`
                 : "AI buttons are switched off. Everything else works with built-in rules."
             }
           />

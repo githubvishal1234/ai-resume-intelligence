@@ -5,6 +5,7 @@ import { BrandMark } from "@/components/layout/BrandMark";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useSession } from "@/hooks/useSession";
 import { cn } from "@/lib/cn";
 
@@ -34,7 +35,7 @@ export function RecruiterShell() {
         <EmptyState
           title="This area is for recruiter accounts"
           description={user.account_type === "client" ? "You're signed in with a client company account." : "You're signed in with a job seeker account. Recruiters sign in separately."}
-          action={<ButtonLink to={user.account_type === "client" ? "/client" : "/"} variant="primary">{user.account_type === "client" ? "Go to my company's portal" : "Back to my dashboard"}</ButtonLink>}
+          action={<ButtonLink to={user.account_type === "client" ? "/client" : "/"} variant="primary">{user.account_type === "client" ? "Go to my company's portal" : `Back to ${PAGE.dashboard}`}</ButtonLink>}
         />
       </div>
     );

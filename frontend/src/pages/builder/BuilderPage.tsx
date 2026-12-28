@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
 import { useProfilePhoto } from "@/hooks/useProfilePhoto";
 import { useResume, useResumeList, useSaveContent } from "@/hooks/useResumes";
 import { Notice } from "@/components/ui/Notice";
+import { PAGE } from "@/constants/pages";
 import { ApiError } from "@/services/apiClient";
 import { outputService, type AtsReport, type SkillsStyle } from "@/services/outputService";
 import { PageHeader } from "@/pages/resumes/common";
@@ -27,11 +28,11 @@ const STATUS_TEXT = { pass: "Passed", warn: "Could improve", fail: "Problem", sk
 
 const COPY = {
   resume: {
-    title: "Resume Builder",
+    title: PAGE.builder,
     description: "Pick a resume and an ATS-safe template, check how screening software reads it, and download the PDF.",
   },
   cv: {
-    title: "CV Builder",
+    title: PAGE.cv,
     description: "A full-length CV: education first for academic roles, every section kept, still readable by screening software.",
   },
 };

@@ -9,6 +9,7 @@ import { Select, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import {
   useAddAiQuestions,
@@ -53,7 +54,7 @@ export function InterviewIndexPage() {
   return (
     <div>
       <PageHeader
-        title="Interview Prep"
+        title={PAGE.interview}
         description={`Questions built from a job's requirements, your resume's evidence and your skill gaps. Practice them in writing, or out loud with ${INTERVIEWER.name}, your AI interviewer.`}
       />
       {!master ? (
@@ -169,7 +170,7 @@ export function PrepPage() {
       <PageHeader
         title={`Interview questions: ${p.job_title}`}
         description={`${p.question_count} questions from ${p.resume_title ?? "your resume"} (version ${p.resume_version}) · ${p.method_version}`}
-        back={{ to: "/interview", label: "Interview Prep" }}
+        back={{ to: "/interview", label: PAGE.interview }}
         actions={
           <>
             <Button loading={start.isPending && selected.size === 0} icon={<Play className="size-4" aria-hidden />} onClick={() => begin(null)}>

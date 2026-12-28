@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { analyzeJob, importMaster, signUp, watchConsole } from "./helpers";
 
-const PUBLIC = ["/welcome", "/pricing", "/templates"];
+const PUBLIC = ["/welcome", "/pricing", "/templates", "/privacy", "/terms"];
 const APP = [
   "/", "/resumes", "/resumes/upload", "/resumes/new", "/analysis", "/builder", "/cv-builder", "/profile-builder",
   "/find-jobs", "/apply", "/jobs", "/jobs/new", "/match", "/skill-gaps", "/tailor", "/cover-letters", "/applications", "/applications/new",

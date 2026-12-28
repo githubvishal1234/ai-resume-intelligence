@@ -13,6 +13,7 @@ import { useJobList } from "@/hooks/useJobs";
 import { useMasterSummary } from "@/hooks/useResumes";
 import { Field, Select, Textarea } from "@/components/ui/Field";
 import { AiProgress } from "@/components/ui/AiProgress";
+import { PAGE } from "@/constants/pages";
 import { useDeleteControls } from "@/hooks/useDeleteControls";
 import {
   tailoringKeys,
@@ -40,7 +41,7 @@ export function TailorIndexPage() {
   return (
     <div>
       <PageHeader
-        title="Tailor Resume"
+        title={PAGE.tailor}
         description="Paste a job description and a resume, and get a copy of the resume aimed at that job. Nothing is invented: every change is checked against the resume you paste."
       />
       <QuickTailor master={master} />
@@ -352,7 +353,7 @@ function SessionCard({ session: s, pasted }: { session: SessionSummary; pasted: 
     confirmLabel: "Remove session",
     note:
       s.status === "finalized"
-        ? "It leaves this list. The tailored resume it created stays in My Resumes; delete it there if you no longer need it."
+        ? `It leaves this list. The tailored resume it created stays in your ${PAGE.resumes}; delete it there if you no longer need it.`
         : "It leaves this list, with the changes still waiting for review.",
     action: discard,
   });

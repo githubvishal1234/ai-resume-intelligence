@@ -11,6 +11,7 @@ import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { PageLoading } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
+import { PAGE } from "@/constants/pages";
 import { useCreateJob, useUploadJob } from "@/hooks/useJobs";
 import { applyServerErrors } from "@/lib/formErrors";
 import { ApiError } from "@/services/apiClient";
@@ -43,7 +44,7 @@ export function JobNewPage() {
       <PageHeader
         title="Analyze a job"
         description="Paste a job description or upload it as a file. We pull out its requirements, skills and key facts."
-        back={{ to: "/jobs", label: "Jobs" }}
+        back={{ to: "/jobs", label: PAGE.jobs }}
       />
       <Tabs
         label="How to add the job"

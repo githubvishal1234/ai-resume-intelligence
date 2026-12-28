@@ -99,6 +99,27 @@ def _excerpt(text: str, limit: int = 160) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+def full_line(resume: ResumeContent, kind: str, entity_id: str | None, excerpt: str) -> str | None:
+    """The complete bullet behind a (possibly truncated) excerpt, or None if it is not a bullet.
+
+    Evidence can also be a role's dates or title (for years of experience); those are not
+    achievements and are never quoted as one.
+    """
+    stem = excerpt.rstrip("…").strip()
+    pools: list[list[str]] = []
+    if kind == "experience":
+        pools = [e.bullets for e in resume.experience if e.id == entity_id]
+    elif kind == "project":
+        pools = [p.bullets + [p.description] for p in resume.projects if p.id == entity_id]
+    lines = [line for pool in pools for line in pool if line.strip()]
+    # Lines of one job often start the same way ("Responsible for developing ..."), so the line that
+    # gives exactly this excerpt wins. The start alone is for a line edited since.
+    exact = (line for line in lines if _excerpt(line) == excerpt)
+    alike = (line for line in lines if line.strip().startswith(stem[:60]))
+    found = next(exact, None) or next(alike, None)
+    return found.strip() if found else None
+
+
 def _add(target: dict[str, list[EvidenceRef]], skill: str, ref: EvidenceRef) -> None:
     refs = target.setdefault(skill, [])
     if len(refs) < 3 and not any(r.entity_id == ref.entity_id for r in refs):
@@ -131,6 +152,16 @@ def _index(resume: ResumeContent) -> _Index:
         parts += [exp.title, exp.company, *exp.bullets]
     for proj in resume.projects:
         label = proj.name or "Project"
+        # The work itself first: a bullet says more than the list of technologies.
+        for line in [proj.description, *proj.bullets]:
+            for skill in find_skills(line):
+                _add(
+                    index.used,
+                    skill,
+                    EvidenceRef(
+                        kind="project", entity_id=proj.id, label=label, excerpt=_excerpt(line)
+                    ),
+                )
         for tech in proj.technologies:
             name = canonical(tech)
             if name:
@@ -142,15 +173,6 @@ def _index(resume: ResumeContent) -> _Index:
                         entity_id=proj.id,
                         label=label,
                         excerpt=_excerpt(", ".join(proj.technologies)),
-                    ),
-                )
-        for line in [proj.description, *proj.bullets]:
-            for skill in find_skills(line):
-                _add(
-                    index.used,
-                    skill,
-                    EvidenceRef(
-                        kind="project", entity_id=proj.id, label=label, excerpt=_excerpt(line)
                     ),
                 )
         parts += [proj.name, proj.description, *proj.technologies, *proj.bullets]
@@ -599,7 +621,7 @@ def match(resume: ResumeContent, job: JobAnalysis, today: date | None = None) ->
             label="Resume quality",
             score=ats_score,
             weight=WEIGHTS["ats"],
-            explanation="Your resume's conventions score from Resume Analysis.",
+            explanation="How complete and well written your resume is, whatever the job.",
         )
     )
 

@@ -42,7 +42,8 @@
 
 ## Data handling
 - Logs never include request bodies, passwords, tokens, or resume and job-description text.
-  Only the path is logged, never the query string.
+  Only the path is logged, never the query string. nginx and Caddy keep no access log, so visitors'
+  IP addresses and the secret in a reset link are not stored; both still log errors.
 - Validation errors never echo submitted values.
 - The audit log records auth events without emails or other PII in `details`.
 - Account deletion requires the password and is immediate: the user row and everything owned

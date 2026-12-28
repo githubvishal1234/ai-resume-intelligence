@@ -4,6 +4,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Pill } from "@/components/ui/Pill";
 import { StatTile } from "@/components/ui/StatTile";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useOutcomes } from "@/hooks/useInsights";
 import { cn } from "@/lib/cn";
 import { PageHeader } from "@/pages/resumes/common";
@@ -20,7 +21,7 @@ export function CallbackInsightsPage() {
   return (
     <div>
       <PageHeader
-        title="Callback Insights"
+        title={PAGE.insights}
         description="Which resume version and which match level actually get replies, from your own applications."
       />
       {o.total.sent === 0 ? (

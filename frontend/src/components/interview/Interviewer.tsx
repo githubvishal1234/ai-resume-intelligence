@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import listening from "@/assets/interviewer/ananya-listen.mp4";
 import talking from "@/assets/interviewer/ananya-talk.mp4";
 import portrait from "@/assets/interviewer/ananya.webp";
+import { INTERVIEWER_NAME } from "@/constants/branding";
 import { motionAllowed } from "@/hooks/useCountUp";
 import { cn } from "@/lib/cn";
 
 /** The practice interviewer. She is not a real person: see assets/interviewer/CREDITS.md. */
-export const INTERVIEWER = { name: "Ananya", role: "HR manager", portrait };
+export const INTERVIEWER = { name: INTERVIEWER_NAME, role: "HR manager", portrait };
 
 /**
  * Ananya on a video call: one looping clip while she talks, another while she listens. Both start

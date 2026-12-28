@@ -8,6 +8,7 @@ import { Field, Input, Textarea } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Pill } from "@/components/ui/Pill";
 import { ErrorState, PageLoading } from "@/components/ui/States";
+import { PAGE } from "@/constants/pages";
 import { useCreateStory, useDeleteStory, useStories, useStorySuggestions, useUpdateStory } from "@/hooks/useStories";
 import { cn } from "@/lib/cn";
 import { PageHeader } from "@/pages/resumes/common";
@@ -39,7 +40,7 @@ export function StoryBankPage() {
   return (
     <div>
       <PageHeader
-        title="Story Bank"
+        title={PAGE.stories}
         description="Interview stories in STAR form, grown from lines your resume already backs up. Ready before anyone asks."
       />
 

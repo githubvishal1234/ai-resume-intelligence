@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { PAGE } from "@/constants/pages";
 import { mockApi, renderApp, SESSION } from "@/test/utils";
 
 const SID = "55555555-5555-4555-8555-555555555555";
@@ -370,7 +371,7 @@ describe("Tailor index", () => {
     ]);
     renderApp("/tailor");
     await user.click(await screen.findByRole("button", { name: "Remove Backend Engineer" }));
-    expect(screen.getByText(/stays in My Resumes/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`stays in your ${PAGE.resumes}`))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove session" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/discard"))).toBe(true));
   });

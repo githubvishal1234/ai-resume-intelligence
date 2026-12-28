@@ -1,5 +1,6 @@
 import { Check, Compass, Crosshair, Hammer, Telescope } from "lucide-react";
 import { useState } from "react";
+import { PROOF_OF, ProofIcon } from "@/components/brand/Proof";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
@@ -7,6 +8,7 @@ import { Pill, type PillTone } from "@/components/ui/Pill";
 import { ScoreRing } from "@/components/ui/Score";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/States";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
+import { PAGE } from "@/constants/pages";
 import { useCreateProof, useMarket, useProofs } from "@/hooks/useInsights";
 import { cn } from "@/lib/cn";
 import { PageHeader } from "@/pages/resumes/common";
@@ -15,8 +17,8 @@ import type { SkillDemand } from "@/services/insightsService";
 type Evidence = NonNullable<SkillDemand["status"]>;
 
 export const EVIDENCE: Record<Evidence, { label: string; tone: PillTone; bar: string }> = {
-  strong: { label: "Shown in your work", tone: "matched", bar: "bg-success" },
-  partial: { label: "Only listed", tone: "missing", bar: "bg-warning" },
+  strong: { label: "Shown in your work", tone: "matched", bar: "bg-proof" },
+  partial: { label: "Only listed", tone: "missing", bar: "bg-outline" },
   missing: { label: "No evidence", tone: "critical", bar: "bg-critical" },
 };
 
@@ -34,7 +36,7 @@ export function MarketMapPage() {
   return (
     <div>
       <PageHeader
-        title="Market Map"
+        title={PAGE.market}
         description="What the jobs you are targeting ask for, across every posting you saved, and how much of it your resume proves."
       />
       {m.jobs_analyzed === 0 ? (
@@ -107,7 +109,7 @@ export function MarketMapPage() {
                     />
                   </div>
                   <div className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:justify-end">
-                    {s.status ? <Pill tone={EVIDENCE[s.status].tone}>{EVIDENCE[s.status].label}</Pill> : null}
+                    {s.status ? <span className="flex items-center gap-1.5 text-body-sm text-on-surface"><ProofIcon state={PROOF_OF[s.status]} />{EVIDENCE[s.status].label}</span> : null}
                     {s.required_in ? <Pill tone="neutral">{`Required in ${s.required_in}`}</Pill> : null}
                   </div>
                 </li>
@@ -116,7 +118,7 @@ export function MarketMapPage() {
             </ul>
           </Card>
           <p className="font-mono text-label-sm text-on-surface-variant">
-            Method {m.method_version}: skills recognised by the job analyzer, checked with the same evidence rules as Job Match.
+            Method {m.method_version}: skills recognised by the {PAGE.jobs}, checked with the same evidence rules as {PAGE.match}.
           </p>
         </div>
       )}
@@ -144,7 +146,7 @@ function TopGap({ gap, total, planned }: { gap: SkillDemand; total: number; plan
       <div className={cn("mt-5", ON_DARK_ACTIONS)}>
         {planned || create.isSuccess ? (
           <ButtonLink to="/proofs" variant="secondary">
-            <Hammer className="size-4" aria-hidden /> Open the Proof Board
+            <Hammer className="size-4" aria-hidden /> Open the {PAGE.proofs}
           </ButtonLink>
         ) : (
           <Button
