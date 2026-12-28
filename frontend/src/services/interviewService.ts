@@ -1,5 +1,5 @@
 import type { components } from "@/types/api";
-import { api } from "./apiClient";
+import { api, requestSound } from "./apiClient";
 
 type S = components["schemas"];
 
@@ -48,5 +48,7 @@ export const interviewService = {
     session(await api.post<S["PracticeSessionOut"]>(`/interview/sessions/${id}/answers/${questionId}/evaluate`)),
   ask: (id: string, questionId: string, message: string, draft: string, followUp: string) =>
     api.post<CoachReply>(`/interview/sessions/${id}/answers/${questionId}/ask`, { message, draft, follow_up: followUp }),
+  /** One sentence in Ananya's own voice. */
+  speech: (text: string) => requestSound("/interview/speech", { text }, 9_000),
   complete: async (id: string) => session(await api.post<S["PracticeSessionOut"]>(`/interview/sessions/${id}/complete`)),
 };

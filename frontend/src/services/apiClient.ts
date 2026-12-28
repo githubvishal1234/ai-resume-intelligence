@@ -88,6 +88,15 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   return payload as T;
 }
 
+/** Posts, and gives the sound that comes back. It fails when that takes too long to wait for. */
+export async function requestSound(path: string, body: unknown, longest: number): Promise<ArrayBuffer> {
+  const headers: Record<string, string> = { Accept: "audio/wav", "Content-Type": "application/json" };
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  const response = await fetch(`${BASE}${path}`, { method: "POST", headers, credentials: "include", body: JSON.stringify(body), signal: AbortSignal.timeout(longest) });
+  if (!response.ok) throw new ApiError(response.status, "NO_SOUND", "Her voice is not available right now.");
+  return response.arrayBuffer();
+}
+
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),

@@ -4,13 +4,15 @@ import uuid
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request, status
+from fastapi import APIRouter, Depends, Path, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.deps import CurrentAuth
 from app.core.config import Settings, get_settings
+from app.core.ratelimit import RateLimiter
 from app.db.session import get_db
+from app.interview import voice
 from app.interview.schemas import (
     AskIn,
     AskOut,
@@ -22,12 +24,16 @@ from app.interview.schemas import (
     PrepDetailOut,
     PrepSummaryOut,
     SaveAnswerIn,
+    SpeechIn,
     StartPracticeIn,
 )
 from app.interview.service import InterviewService
 from app.models import InterviewPrep, Job, PracticeSession, Resume
 
 router = APIRouter(prefix="/interview", tags=["interview"])
+
+# An interview is about 60 sentences: enough for any real one, not for reading out books.
+_speech_limiter = RateLimiter(150, 600)
 
 QuestionId = Annotated[str, Path(pattern=r"^[0-9a-f]{12}$")]
 
@@ -215,3 +221,17 @@ def ask_interviewer(
 @router.post("/sessions/{session_id}/complete", response_model=PracticeSessionOut)
 def complete_practice(session_id: uuid.UUID, service: Service) -> PracticeSessionOut:
     return _session(service, service.complete(session_id))
+
+
+@router.post(
+    "/speech",
+    response_class=Response,
+    responses={200: {"content": {"audio/wav": {"schema": {"type": "string", "format": "binary"}}}}},
+)
+def speech(
+    body: SpeechIn, auth: CurrentAuth, settings: Annotated[Settings, Depends(get_settings)]
+) -> Response:
+    """One sentence in Ananya's voice. 503 when it isn't set up or is busy."""
+    _speech_limiter.check(str(auth.actor.user_id))
+    sound = voice.say(body.text, settings)
+    return Response(sound, media_type="audio/wav", headers={"Cache-Control": "no-store"})

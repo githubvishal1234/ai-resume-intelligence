@@ -2010,6 +2010,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/interview/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speech
+         * @description One sentence in Ananya's voice. 503 when it isn't set up or is busy.
+         */
+        post: operations["speech_api_v1_interview_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/usage": {
         parameters: {
             query?: never;
@@ -2980,6 +3000,7 @@ export interface components {
             benchmarks: components["schemas"]["BenchmarkCapability"];
             job_sources: components["schemas"]["JobSourcesCapability"];
             job_search: components["schemas"]["JobSearchCapability"];
+            voice: components["schemas"]["VoiceCapability"];
         };
         /** Certification */
         Certification: {
@@ -5162,6 +5183,11 @@ export interface components {
             /** Evidence */
             evidence?: components["schemas"]["EvidenceRef"][];
         };
+        /** SpeechIn */
+        SpeechIn: {
+            /** Text */
+            text: string;
+        };
         /**
          * StartPracticeIn
          * @description Without `question_ids`, every question in the prep is practiced, in order.
@@ -5699,6 +5725,11 @@ export interface components {
              */
             created_at: string;
             content: components["schemas"]["ResumeContent"];
+        };
+        /** VoiceCapability */
+        VoiceCapability: {
+            /** Configured */
+            configured: boolean;
         };
     };
     responses: never;
@@ -9913,6 +9944,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PracticeSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_api_v1_interview_speech_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": string;
                 };
             };
             /** @description Validation Error */

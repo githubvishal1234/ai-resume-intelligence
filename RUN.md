@@ -117,6 +117,15 @@ npm run dev
 
 After pulling new code, also run `alembic upgrade head` (backend) and `npm install` (frontend).
 
+## Turn on Ananya's own voice (optional)
+
+Without it the browser speaks for her. `voice/README.md` says how to set it up; once that is done,
+run this in a third terminal and leave it open:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File voice\start.ps1
+```
+
 ## Turn on the AI features (optional)
 
 Without a key, everything works with the built-in rules, and the AI buttons say "not configured".

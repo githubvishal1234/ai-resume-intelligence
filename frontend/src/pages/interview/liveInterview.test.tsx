@@ -1,20 +1,23 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { interviewService } from "@/services/interviewService";
 import { CAPS, mockApi, renderApp, SESSION } from "@/test/utils";
 
 // Her voice and the microphone are the browser's. Here she says everything at once, unless `voice`
 // is told otherwise, and the test speaks through `mic`.
-const { said, mic, voice } = vi.hoisted(() => ({
+const { said, given, mic, voice } = vi.hoisted(() => ({
   said: [] as string[],
+  given: [] as (((sentence: string) => Promise<ArrayBuffer>) | undefined)[],
   mic: { words: null as ((w: string) => void) | null, hearing: null as ((w: string) => void) | null },
   voice: { done: Promise.resolve() },
 }));
 vi.mock("@/lib/speech", async (original) => ({
   ...(await original<typeof import("@/lib/speech")>()),
   canListen: () => true,
-  speak: (text: string) => {
+  speak: (text: string, { recordings }: { recordings?: (sentence: string) => Promise<ArrayBuffer> }) => {
     said.push(text);
+    given.push(recordings);
     return { done: voice.done, stop: () => undefined };
   },
   listen: ({ onWords, onHearing }: { onWords: (w: string) => void; onHearing: (w: string) => void }) => {
@@ -251,5 +254,33 @@ describe("Interview with Ananya", () => {
     expect(await screen.findByRole("heading", { name: "Interview finished" })).toBeInTheDocument();
     expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ answer: "Typed." });
     expect(screen.getByRole("link", { name: "See my review" })).toHaveAttribute("href", url);
+  });
+});
+
+describe("Ananya's own voice", () => {
+  it("is fetched ahead, and given up for the whole interview once it fails", async () => {
+    const speech = vi.spyOn(interviewService, "speech").mockResolvedValue(new ArrayBuffer(8));
+    mockApi([{ path: "/auth/me", body: SESSION }, { path: "/system/capabilities", body: { ...CAPS, voice: { configured: true } } }, { path: url, body: ROOM }]);
+    renderApp(`${url}/live`);
+    const start = await screen.findByRole("button", { name: "Start interview" });
+    await waitFor(() => expect(speech.mock.calls).toEqual([["Hello Ada, I'm Ananya."], ["We'll go through two questions for the Engineer role."]]));
+    await userEvent.click(start);
+    const recordings = given.at(-1)!;
+    expect((await recordings("Hello Ada, I'm Ananya.")).byteLength).toBe(8);
+    expect(speech).toHaveBeenCalledTimes(2); // it was here already
+    speech.mockRejectedValue(new Error("503"));
+    await expect(recordings("Next.")).rejects.toThrow();
+    await userEvent.click(await screen.findByRole("button", { name: /repeat|again/i }));
+    expect(given.at(-1)).toBeUndefined();
+    speech.mockRestore();
+  });
+
+  it("is not asked for when the server has none", async () => {
+    const speech = vi.spyOn(interviewService, "speech");
+    mockApi([{ path: "/auth/me", body: SESSION }, { path: "/system/capabilities", body: CAPS }, { path: url, body: ROOM }]);
+    await open();
+    expect(given.at(-1)).toBeUndefined();
+    expect(speech).not.toHaveBeenCalled();
+    speech.mockRestore();
   });
 });

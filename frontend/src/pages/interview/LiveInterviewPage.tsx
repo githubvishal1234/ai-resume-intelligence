@@ -15,9 +15,9 @@ import { useCapabilities } from "@/hooks/useCapabilities";
 import { useAskInterviewer, useCompletePractice, useEvaluateAnswer, usePracticeSession, useSaveAnswer } from "@/hooks/useInterview";
 import { useSession } from "@/hooks/useSession";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
-import { canListen, command, listen, loadVoices, speak, type ListenProblem, type Speech } from "@/lib/speech";
+import { canListen, command, listen, loadVoices, sentences, speak, type ListenProblem, type Speech } from "@/lib/speech";
 import { PageHeader } from "@/pages/resumes/common";
-import { CATEGORY_LABEL, type PracticeAnswer, type PracticeSession } from "@/services/interviewService";
+import { CATEGORY_LABEL, interviewService, type PracticeAnswer, type PracticeSession } from "@/services/interviewService";
 
 const MAX_ANSWER = 10_000;
 const { name: HER } = INTERVIEWER;
@@ -35,7 +35,7 @@ export function LiveInterviewPage() {
   if (!session.data.questions.length) return <ErrorState error={new Error("This session has no questions.")} />;
   if (session.data.status === "completed" && !open) return <Navigate to={`/interview/sessions/${sessionId}`} replace />;
   const firstName = me.data?.user.display_name.trim().split(/\s+/)[0] ?? "";
-  return <Room session={session.data} firstName={firstName} ai={caps.data?.ai.configured === true} onBegin={() => setOpen(true)} />;
+  return <Room session={session.data} firstName={firstName} ai={caps.data?.ai.configured === true} ownVoice={caps.data?.voice.configured === true} onBegin={() => setOpen(true)} />;
 }
 
 type Phase = "ready" | "answering" | "thinking" | "reviewed" | "finished";
@@ -54,7 +54,7 @@ function reaction(f: Feedback): string {
   ].filter(Boolean).join(" ");
 }
 
-function Room({ session: s, firstName, ai, onBegin }: { session: PracticeSession; firstName: string; ai: boolean; onBegin: () => void }) {
+function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: PracticeSession; firstName: string; ai: boolean; ownVoice: boolean; onBegin: () => void }) {
   const isAnswered = (id: string) => s.answers.some((a) => a.question_id === id && a.answer);
   const [again] = useState(() => s.questions.every((q) => isAnswered(q.id))); // nothing left to ask, so she asks them all
   const [index, setIndex] = useState(() => Math.max(0, s.questions.findIndex((q) => !isAnswered(q.id))));
@@ -89,6 +89,19 @@ function Room({ session: s, firstName, ai, onBegin }: { session: PracticeSession
   const pacing = useRef({ from: 0, to: 0, ms: 0, words: 0 });
   const speech = useRef<Speech | null>(null);
   const stopEar = useRef<(() => void) | null>(null);
+  // Her own voice, from our server. Once it fails the browser speaks for the rest of the interview:
+  // better one other voice than two by turns.
+  const own = useRef({ works: ownVoice, sounds: new Map<string, Promise<ArrayBuffer>>() });
+  const recording = useCallback((sentence: string) => {
+    const { sounds } = own.current;
+    let sound = sounds.get(sentence);
+    if (!sound) {
+      sound = interviewService.speech(sentence);
+      sound.catch(() => (own.current.works = false));
+      sounds.set(sentence, sound);
+    }
+    return sound.then((bytes) => bytes.slice(0)); // playing it uses it up
+  }, []);
   const desk = useRef<HTMLDivElement>(null);
 
   // Whatever is new goes where the eyes, the keyboard and a screen reader are.
@@ -180,6 +193,7 @@ function Room({ session: s, firstName, ai, onBegin }: { session: PracticeSession
     pauseListening();
     hush();
     const mine = speak(line_, {
+      recordings: own.current.works ? recording : undefined,
       silent: now.current.silent,
       onPiece: setLine,
       onNoVoice: () => {
@@ -215,15 +229,22 @@ function Room({ session: s, firstName, ai, onBegin }: { session: PracticeSession
     setPhase("answering");
     void say(`${before}${s.questions[to]!.text}`, true);
   };
+  const count = s.questions.filter((q) => again || !isAnswered(q.id)).length;
+  const greeting =
+    `Hello${firstName ? ` ${firstName}` : ""}, I'm ${HER}. We'll go through ${count === 1 ? "one question" : `${count} questions`} for the ${s.job_title} role. ` +
+    `Take your time, and ask me how to answer whenever you like. ${s.answered_count ? "Let's carry on." : "Let's start."} `;
   const begin = () => {
-    const count = s.questions.filter((q) => again || !isAnswered(q.id)).length;
     onBegin();
-    askQuestion(
-      index,
-      `Hello${firstName ? ` ${firstName}` : ""}, I'm ${HER}. We'll go through ${count === 1 ? "one question" : `${count} questions`} for the ${s.job_title} role. ` +
-        `Take your time, and ask me how to answer whenever you like. ${s.answered_count ? "Let's carry on." : "Let's start."} `,
-    );
+    askQuestion(index, greeting);
   };
+  // The start of what she will say next is fetched while she is quiet, so that she answers a click
+  // at once. Two sentences: the first can be too short to fetch the second in.
+  const upNext = talks || silent ? "" : phase === "ready" ? greeting : phase === "reviewed" ? (s.questions[following]?.text ?? "") : "";
+  useEffect(() => {
+    const [first, second] = sentences(upNext);
+    if (!first || !own.current.works) return;
+    void recording(first).then(() => (second ? recording(second) : undefined)).catch(() => undefined);
+  }, [upNext, recording]);
   const answerAgain = (next = "") => {
     clear();
     setFollowUp(next);
@@ -547,7 +568,7 @@ function Lobby({ ai, withVoice, onVoice, onBegin, started }: { ai: boolean; with
             I'll speak my answers
           </label>
           <p id={`${id}-p`} className="mt-1 text-body-sm text-on-surface-variant">
-            Your browser asks for the microphone, turns your voice into text, and speaks {HER}'s words. Most browsers use their maker's online service for that,
+            Your browser asks for the microphone, turns your voice into text, and may speak {HER}'s words. Most browsers use their maker's online service for that,
             such as Google's or Microsoft's. We only ever get the text of your answers, and never a recording.
           </p>
         </>

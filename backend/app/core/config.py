@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     # Two-letter country of the openings searched (in, gb, us, ...).
     jsearch_country: str = Field(default="in", pattern=r"^[a-z]{2}$")
 
+    # --- Ananya's own voice (voice/README.md). The address of our speech server; empty => the
+    # browser speaks for her. Her words can hold personal details: keep it on a private network. ---
+    voice_url: str | None = None
+
     storage_backend: str = "local"
     storage_local_root: str = "./var/storage"
     # STORAGE_BACKEND=s3: any service with the S3 API (D-06 picks which). No vendor SDK.
@@ -137,6 +141,7 @@ class Settings(BaseSettings):
         "razorpay_plan_monthly",
         "razorpay_plan_yearly",
         "jsearch_api_key",
+        "voice_url",
         mode="before",
     )
     @classmethod

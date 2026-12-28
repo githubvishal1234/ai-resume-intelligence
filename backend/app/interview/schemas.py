@@ -43,6 +43,10 @@ class AskIn(BaseModel):
     follow_up: str = Field(default="", max_length=400, description="Her follow-up, if asked.")
 
 
+class SpeechIn(BaseModel):
+    text: str = Field(min_length=1, max_length=400)
+
+
 class AskOut(BaseModel):
     reply: str
     check: list[str] = Field(
