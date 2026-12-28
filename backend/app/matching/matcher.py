@@ -111,11 +111,13 @@ def full_line(resume: ResumeContent, kind: str, entity_id: str | None, excerpt: 
         pools = [e.bullets for e in resume.experience if e.id == entity_id]
     elif kind == "project":
         pools = [p.bullets + [p.description] for p in resume.projects if p.id == entity_id]
-    for pool in pools:
-        for line in pool:
-            if line and line.strip().startswith(stem[:60]):
-                return line.strip()
-    return None
+    lines = [line for pool in pools for line in pool if line.strip()]
+    # Lines of one job often start the same way ("Responsible for developing ..."), so the line that
+    # gives exactly this excerpt wins. The start alone is for a line edited since.
+    exact = (line for line in lines if _excerpt(line) == excerpt)
+    alike = (line for line in lines if line.strip().startswith(stem[:60]))
+    found = next(exact, None) or next(alike, None)
+    return found.strip() if found else None
 
 
 def _add(target: dict[str, list[EvidenceRef]], skill: str, ref: EvidenceRef) -> None:
