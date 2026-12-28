@@ -4116,6 +4116,8 @@ export interface components {
             stale: boolean;
             /** Proven */
             proven: number;
+            /** Partly */
+            partly: number;
             /** Listed */
             listed: number;
             /** Missing */
@@ -4182,6 +4184,8 @@ export interface components {
             stale: boolean;
             /** Proven */
             proven: number;
+            /** Partly */
+            partly: number;
             /** Listed */
             listed: number;
             /** Missing */

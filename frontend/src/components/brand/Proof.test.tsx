@@ -14,8 +14,11 @@ it("lets a line without spaces wrap", () => {
 });
 
 it("calls something proven only when a line of work shows it", () => {
-  expect(proofOf("strong", [{}])).toBe("proven");
-  expect(proofOf("strong", [])).toBe("listed"); // met by similar words alone
+  expect(proofOf("strong", [{ kind: "experience" }])).toBe("proven");
+  expect(proofOf("strong", [])).toBe("partly"); // met by similar words alone
+  expect(proofOf("partial", [{ kind: "skill" }, { kind: "summary" }])).toBe("listed");
+  expect(proofOf("partial", [{ kind: "experience" }, { kind: "skill" }])).toBe("partly"); // one skill of two
+  expect(proofOf("partial", [{ kind: "education" }])).toBe("partly"); // a lower degree
   expect(proofOf("missing", [])).toBe("missing");
   expect(["experience", "project", "education", "certification", "skill", "summary"].filter(proves)).toEqual(["experience", "project", "education", "certification"]);
 });

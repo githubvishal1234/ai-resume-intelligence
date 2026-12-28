@@ -161,7 +161,8 @@ def test_match_snapshot_and_master_is_unchanged(user_client: TestClient) -> None
     assert latest["id"] == body["id"]
     listed = user_client.get("/api/v1/matches").json()
     asked = body["result"]["requirements"]
-    assert sum(listed[0][mark] for mark in ("proven", "listed", "missing")) == len(asked)
+    marks = ("proven", "partly", "listed", "missing")
+    assert sum(listed[0][mark] for mark in marks) == len(asked)
     assert listed[0]["proven"] == sum(
         r["status"] == "strong" and bool(r["evidence"]) for r in asked
     )

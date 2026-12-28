@@ -143,6 +143,16 @@ def test_market_map_quotes_the_whole_line_that_proves_a_skill() -> None:
     assert line["FastAPI"] == "React, FastAPI"  # only its list of technologies names it
 
 
+def test_market_map_quotes_the_right_one_of_lines_that_start_alike() -> None:
+    start = "Responsible for designing, developing and maintaining applications using "
+    bullets = [f"{start}Java and Kotlin.", f"{start}Java.", f"{start}Python."]
+    master = ResumeContent(experience=[Experience(id="e1", title="Engineer", bullets=bullets)])
+    job = analyze_job("Developer\nRequirements:\n- Experience with Python\n- Knowledge of Java\n")
+    line = {s.name: s.line for s in market_map([("Developer", job)], master).skills}
+    assert line["Python"] == bullets[2]
+    assert line["Java"] == bullets[0]
+
+
 def test_market_map_without_master_has_no_statuses() -> None:
     m = market_map([("Backend", analyze_job(JD))], None)
     assert m.skills and all(s.status is None for s in m.skills)

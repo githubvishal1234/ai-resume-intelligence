@@ -27,11 +27,12 @@ export function ScorePill({ value }: { value: number }) {
   return <Pill tone={SCORE_TONE[scoreLevel(value)]}>{value}/100</Pill>;
 }
 
-/** How much of what a job asks for the resume proves, on a list. */
-export function ProofCounts({ match: m }: { match: MatchSummary }) {
-  const counts = [["proven", m.proven, "proven"], ["listed", m.listed, "only listed"], ["missing", m.missing, "missing"]] as const;
+/** How much of what a job asks for the resume proves, on a list. `named`: says which resume that is. */
+export function ProofCounts({ match: m, named = false }: { match: MatchSummary; named?: boolean }) {
+  const counts = [["proven", m.proven, "proven"], ["partly", m.partly, "partly met"], ["listed", m.listed, "only listed"], ["missing", m.missing, "missing"]] as const;
   return (
     <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-on-surface">
+      {named ? <span className="text-on-surface-variant">{m.resume_title} v{m.resume_version}:</span> : null}
       <span className="sr-only">Of what the job asks for:</span>
       {counts.map(([state, count, word]) => (count ? <span key={state} className="flex items-center gap-1.5"><ProofIcon state={state} className="w-6" /> {count} {word}</span> : null))}
     </p>
