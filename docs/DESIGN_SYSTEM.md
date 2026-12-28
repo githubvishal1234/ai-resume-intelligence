@@ -95,7 +95,9 @@ product page.
   page can't hear a browser's voice, so `lib/phrases.ts` goes by how long each phrase is to say, measured in
   Chrome. The lines that never change were timed one by one (`lib/heard.ts`; time them again when
   they change), and Edge tells which word she is at.
-  In her own voice each sentence is a recording, whose real pauses are used (`lib/recorded.ts`).
+  Steady comes first: the clip keeps a speed for 0.4 seconds at least, never slower than 0.6, because
+  following her voice more closely looked as if she was stuck. When a sentence is late she looks on in
+  the listening clip. In her own voice each sentence is a recording, whose real pauses are used (`lib/recorded.ts`).
 - **On dark panels:** on the Pro plan card and the Market Map's gap panel, primary buttons turn
   white and secondary ones outlined (child selectors in those components).
 

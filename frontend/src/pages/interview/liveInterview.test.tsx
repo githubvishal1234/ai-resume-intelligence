@@ -257,8 +257,26 @@ describe("Interview with Ananya", () => {
   });
 });
 
+describe("What she says about an answer", () => {
+  it("is in her own words, and asks on in different ways", async () => {
+    const own = { ...FEEDBACK, spoken: "That is a clear story. I'd add what changed for the users." };
+    mockApi([
+      { path: "/auth/me", body: SESSION },
+      AI,
+      { path: url, body: ROOM },
+      { method: "PUT", path: `${url}/answers/${Q1.id}`, body: answered("I moved reports to it.") },
+      { method: "POST", path: `${url}/answers/${Q1.id}/evaluate`, body: answered("I moved reports to it.", own) },
+    ]);
+    await open();
+    await hear("I moved reports to it.");
+    await userEvent.click(screen.getByRole("button", { name: "I'm done" }));
+    await screen.findByText("4/5");
+    expect(said.at(-1)).toBe("That is a clear story. I'd add what changed for the users. Let me ask you one more thing. How did you measure it?");
+  });
+});
+
 describe("Ananya's own voice", () => {
-  it("is fetched ahead, and given up for the whole interview once it fails", async () => {
+  it("is fetched ahead, survives one failure, and is given up after two in a row", async () => {
     const speech = vi.spyOn(interviewService, "speech").mockResolvedValue(new ArrayBuffer(8));
     mockApi([{ path: "/auth/me", body: SESSION }, { path: "/system/capabilities", body: { ...CAPS, voice: { configured: true } } }, { path: url, body: ROOM }]);
     renderApp(`${url}/live`);
@@ -267,10 +285,13 @@ describe("Ananya's own voice", () => {
     await userEvent.click(start);
     const recordings = given.at(-1)!;
     expect((await recordings("Hello Ada, I'm Ananya.")).byteLength).toBe(8);
-    expect(speech).toHaveBeenCalledTimes(2); // it was here already
+    expect(speech.mock.calls.filter(([words]) => words === "Hello Ada, I'm Ananya.")).toHaveLength(1); // it was here already
     speech.mockRejectedValue(new Error("503"));
     await expect(recordings("Next.")).rejects.toThrow();
-    await userEvent.click(await screen.findByRole("button", { name: /repeat|again/i }));
+    await userEvent.click(await screen.findByRole("button", { name: "Repeat" }));
+    expect(given.at(-1)).toBeDefined(); // once can happen: the next line is in her own voice again
+    await expect(given.at(-1)!("Next.")).rejects.toThrow();
+    await userEvent.click(screen.getByRole("button", { name: "Repeat" }));
     expect(given.at(-1)).toBeUndefined();
     speech.mockRestore();
   });

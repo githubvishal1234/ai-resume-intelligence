@@ -23,7 +23,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("shows her talking while she is heard, and lets her rest when her voice does", () => {
+it("shows her talking at a steady speed while she is heard, and never frozen when her voice is late", () => {
   const beats = beatsOf("Good, now the next one.");
   let now: number | null = null;
   const speech = { current: { beats: () => beats, in: (ahead: number) => (now === null ? null : Math.min(now + ahead, beats.at(-1)!.to)) } as Speech };
@@ -42,16 +42,27 @@ it("shows her talking while she is heard, and lets her rest when her voice does"
   wait(50);
   expect(talk).toHaveClass("opacity-100");
   expect(talk!.paused).toBe(false);
-  expect(talk!.playbackRate).toBeGreaterThan(0.3);
-  expect(talk!.playbackRate).toBeLessThanOrEqual(1.8);
-
-  now = beats.at(-1)!.to; // she has finished, and the clip is where it should be by then
-  for (let i = 0; i < 40 && !talk!.paused; i++) {
-    talk!.currentTime += 0.1;
+  let changes = 0;
+  let speed = talk!.playbackRate;
+  for (; now < beats.at(-1)!.to; now += 50) {
+    talk!.currentTime += 0.05 * talk!.playbackRate;
     wait(50);
+    expect(talk!.paused).toBe(false);
+    expect(talk!.playbackRate).toBeGreaterThanOrEqual(0.6);
+    expect(talk!.playbackRate).toBeLessThanOrEqual(1.25);
+    if (talk!.playbackRate !== speed) changes++;
+    speed = talk!.playbackRate;
   }
-  expect(talk!.paused).toBe(true);
+  expect(changes).toBeLessThanOrEqual(5); // in two seconds
+
   expect(talk!.currentTime).toBeGreaterThan(start);
+  now = beats.at(-1)!.to; // and the next recording is not there yet: she looks on, and moves
+  wait(400);
+  expect(talk).toHaveClass("opacity-0");
+  expect(calm!.paused).toBe(false);
+  now = 100; // there it is
+  wait(50);
+  expect(talk).toHaveClass("opacity-100");
 
   now = null;
   rerender(<Interviewer talks={false} speech={speech} />);

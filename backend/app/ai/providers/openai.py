@@ -39,8 +39,9 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 _RETRY_STATUSES = {408, 409, 429, 500, 502, 503, 504}
-# Groq's 400 when a model's answer misses the schema. It varies by run, so asking again works.
-_RETRY_CODE = "json_validate_failed"
+# Groq's 400s when a model's answer misses the schema, or isn't JSON at all. It varies by run, so
+# asking again works.
+_RETRY_CODES = {"json_validate_failed", "output_parse_failed"}
 # Groq sits behind Cloudflare, which answers 403 (error 1010) to urllib's default User-Agent.
 USER_AGENT = "CorCareerAI/1.0"
 _MAX_BACKOFF_SECONDS = 10.0
@@ -196,7 +197,7 @@ class OpenAIProvider(LLMProvider):
                     raise AiProviderFailed(
                         "The AI provider rejected the API key. An administrator must check it."
                     ) from None
-                if exc.code not in _RETRY_STATUSES and code != _RETRY_CODE:
+                if exc.code not in _RETRY_STATUSES and code not in _RETRY_CODES:
                     raise AiProviderFailed() from None
                 retry_in = _retry_after(exc.headers, attempt)
             except (urllib.error.URLError, TimeoutError, OSError) as exc:

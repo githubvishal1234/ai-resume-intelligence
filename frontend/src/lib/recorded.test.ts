@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { phrasesIn } from "./recorded";
+import { phrasesIn, tighten } from "./recorded";
 import { speak } from "./speech";
 
 const RATE = 1_000;
@@ -17,6 +17,20 @@ describe("phrasesIn", () => {
   });
 });
 
+describe("tighten", () => {
+  it("shortens long rests, keeps short ones and all that is said", () => {
+    const { samples, phrases } = tighten(recordingWith(300, 500, 450, 600, 170, 400, 200), RATE);
+    const rests = phrases.slice(1).map(([from], i) => from - phrases[i]![1]);
+    expect(rests).toHaveLength(2);
+    for (const rest of rests) expect(rest).toBeGreaterThan(140);
+    for (const rest of rests) expect(rest).toBeLessThanOrEqual(181);
+    const loud = (all: Float32Array) => all.reduce((n, v) => n + (Math.abs(v) > 0.4 ? 1 : 0), 0);
+    expect(loud(samples)).toBe(1_500);
+    expect(phrases[0]![0]).toBe(0);
+    expect(tighten(recordingWith(300), RATE).phrases).toEqual([]);
+  });
+});
+
 describe("speak with recordings", () => {
   const played: number[] = [];
   const stop = vi.fn();
@@ -31,6 +45,7 @@ describe("speak with recordings", () => {
       get currentTime() { return performance.now() / 1000; }
       resume = () => Promise.resolve();
       decodeAudioData = (sound: ArrayBuffer) => Promise.resolve({ sampleRate: RATE, getChannelData: () => new Float32Array(sound) });
+      createBuffer = (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
       createBufferSource = () => ({ connect: () => undefined, start: (at: number) => played.push(Math.round(at * 1000)), stop });
     });
     vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 Firefox/150.0" });
@@ -54,13 +69,13 @@ describe("speak with recordings", () => {
   it("says each sentence once the one before is over, and her lips rest where the recording does", async () => {
     const asked: string[] = [];
     const shown: string[] = [];
-    const speech = speak("In 5 days, you said. Then what happened?", {
+    const speech = speak("In 5 days, you said. Then what happened next?", {
       recordings: (words) => { asked.push(words); return sound(); },
       onPiece: (piece) => shown.push(piece),
     });
     const began = performance.now();
     await vi.advanceTimersByTimeAsync(100);
-    expect(asked).toEqual(["In five days, you said.", "Then what happened?"]); // the second ahead of time
+    expect(asked).toEqual(["In five days, you said.", "Then what happened next?"]); // the second ahead of time
     expect(shown).toEqual(["In 5 days, you said."]);
     const [first, comma] = speech.beats();
     const heard = played[0]! - began; // she has two phrases in both, so her lips follow each
@@ -70,31 +85,42 @@ describe("speak with recordings", () => {
     expect(speech.in(150)).toBeLessThan(comma!.to);
     await vi.advanceTimersByTimeAsync(10_000);
     await speech.done;
-    expect(shown).toEqual(["In 5 days, you said.", "Then what happened?"]);
-    expect(played[1]! - played[0]!).toBeGreaterThan(2_200); // the first, and a rest
-    expect(played[1]! - played[0]!).toBeLessThan(3_100);
+    expect(shown).toEqual(["In 5 days, you said.", "Then what happened next?"]);
+    expect(played[1]! - played[0]!).toBeGreaterThan(2_080 + 100); // the first, with a shorter rest in it, and a breath
+    expect(played[1]! - played[0]!).toBeLessThan(2_080 + 400);
     expect(browser).toEqual([]);
     expect(speech.in(0)).toBeNull();
   });
 
   it("goes on in the browser's voice from the first sentence that has no recording", async () => {
     const shown: string[] = [];
-    const speech = speak("One. Two. Three.", { recordings: (words) => (words === "Two." ? Promise.reject(new Error("503")) : sound()), onPiece: (p) => shown.push(p) });
+    const speech = speak("Here is the first one. Here is the second one. Here is the third one.", { recordings: (words) => (words.includes("second") ? Promise.reject(new Error("503")) : sound()), onPiece: (p) => shown.push(p) });
     await vi.advanceTimersByTimeAsync(10_000);
     await speech.done;
     expect(played).toHaveLength(1);
-    expect(browser).toEqual(["Two. Three."]);
-    expect(shown.slice(0, 2)).toEqual(["One.", "Two."]);
+    expect(browser).toEqual(["Here is the second one. Here is the third one."]);
+    expect(shown.slice(0, 2)).toEqual(["Here is the first one.", "Here is the second one."]);
+  });
+
+  it("begins only when what follows a short sentence is there too, so that she doesn't wait in between", async () => {
+    const short = () => Promise.resolve(recordingWith(50, 500, 50).buffer as ArrayBuffer);
+    const late = () => new Promise<ArrayBuffer>((resolve) => setTimeout(() => void sound().then(resolve), 1_500));
+    const speech = speak("Thank you very much. What did you do next?", { recordings: (words) => (words.startsWith("Thank") ? short() : late()) });
+    await vi.advanceTimersByTimeAsync(1_400);
+    expect(played).toEqual([]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await speech.done;
+    expect(played[1]! - played[0]!).toBeLessThan(500 + 400); // the short one, and a normal rest
   });
 
   it("stops at once, and asks for nothing more", async () => {
     const asked: string[] = [];
-    const speech = speak("One. Two. Three.", { recordings: (words) => { asked.push(words); return words === "One." ? sound() : new Promise(() => undefined); } });
+    const speech = speak("Here is the first one. Here is the second one. Here is the third one.", { recordings: (words) => { asked.push(words); return words.includes("first") ? sound() : new Promise(() => undefined); } });
     await vi.advanceTimersByTimeAsync(300);
     speech.stop();
     await speech.done;
     expect(stop).toHaveBeenCalled();
-    expect(asked).toEqual(["One.", "Two."]);
+    expect(asked).toEqual(["Here is the first one.", "Here is the second one."]);
     expect(browser).toEqual([]);
   });
 

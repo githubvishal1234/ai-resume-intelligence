@@ -21,9 +21,10 @@ logger = logging.getLogger(__name__)
 
 # One at a time is about twice as fast as she speaks, so more at once would make everyone wait.
 _ONE = threading.BoundedSemaphore(1)
-# The browser asks for a sentence ahead; one that comes later than this it says by itself.
+# How long to wait for a turn. The browser waits 15 seconds in all (interviewService.speech); a
+# sentence that was finished after that is still remembered for the next try.
 WAIT = 6
-TIMEOUT = 20
+TIMEOUT = 25
 
 
 class VoiceUnavailable(AppError):

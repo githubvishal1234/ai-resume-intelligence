@@ -42,8 +42,11 @@ type Phase = "ready" | "answering" | "thinking" | "reviewed" | "finished";
 type Feedback = NonNullable<PracticeAnswer["feedback"]>;
 const HOW = "How should I answer this question?";
 
-/** Her reaction to an answer, as she would say it. */
-function reaction(f: Feedback): string {
+const ASKS = ["Let me ask you one more thing.", "That makes me want to ask:", "An interviewer might then ask:"];
+
+/** Her reaction to an answer, in her own words where there are any. `turn` varies how she asks on. */
+function reaction(f: Feedback, turn: number): string {
+  if (f.spoken) return f.follow_up ? `${f.spoken} ${ASKS[turn % ASKS.length]} ${f.follow_up}` : f.spoken;
   const [good] = f.strengths ?? [];
   const [better] = f.improvements ?? [];
   return [
@@ -89,15 +92,23 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
   const pacing = useRef({ from: 0, to: 0, ms: 0, words: 0 });
   const speech = useRef<Speech | null>(null);
   const stopEar = useRef<(() => void) | null>(null);
-  // Her own voice, from our server. Once it fails the browser speaks for the rest of the interview:
-  // better one other voice than two by turns.
-  const own = useRef({ works: ownVoice, sounds: new Map<string, Promise<ArrayBuffer>>() });
+  // Her own voice, from our server. When a sentence doesn't come, the browser says the rest of that
+  // line and the next line is hers again. After two failures in a row the browser keeps on: better
+  // one other voice than two by turns.
+  const own = useRef({ works: ownVoice, failed: 0, sounds: new Map<string, Promise<ArrayBuffer>>() });
   const recording = useCallback((sentence: string) => {
     const { sounds } = own.current;
     let sound = sounds.get(sentence);
     if (!sound) {
       sound = interviewService.speech(sentence);
-      sound.catch(() => (own.current.works = false));
+      sound.then(
+        () => (own.current.failed = 0),
+        () => {
+          sounds.delete(sentence);
+          own.current.failed++;
+          own.current.works = own.current.failed < 2;
+        },
+      );
       sounds.set(sentence, sound);
     }
     return sound.then((bytes) => bytes.slice(0)); // playing it uses it up
@@ -233,13 +244,14 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
   const greeting =
     `Hello${firstName ? ` ${firstName}` : ""}, I'm ${HER}. We'll go through ${count === 1 ? "one question" : `${count} questions`} for the ${s.job_title} role. ` +
     `Take your time, and ask me how to answer whenever you like. ${s.answered_count ? "Let's carry on." : "Let's start."} `;
+  const goodbye = `That's all from me. Thank you${firstName ? `, ${firstName}` : ""}.`;
   const begin = () => {
     onBegin();
     askQuestion(index, greeting);
   };
   // The start of what she will say next is fetched while she is quiet, so that she answers a click
   // at once. Two sentences: the first can be too short to fetch the second in.
-  const upNext = talks || silent ? "" : phase === "ready" ? greeting : phase === "reviewed" ? (s.questions[following]?.text ?? "") : "";
+  const upNext = talks || silent ? "" : phase === "ready" ? greeting : phase === "answering" || phase === "reviewed" ? (s.questions[following]?.text ?? goodbye) : "";
   useEffect(() => {
     const [first, second] = sentences(upNext);
     if (!first || !own.current.works) return;
@@ -308,7 +320,7 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
       try {
         const done = await evaluate.mutateAsync(question.id);
         const feedback = done.answers.find((a) => a.question_id === question.id)?.feedback;
-        if (feedback) reply = reaction(feedback);
+        if (feedback) reply = reaction(feedback, index);
       } catch (e) {
         if (late()) return;
         setError(e);
@@ -348,7 +360,7 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
       if (now.current.turn !== turn) return;
       write("");
       setPhase("finished");
-      void say(`That's all from me. Thank you${firstName ? `, ${firstName}` : ""}. You answered ${done} of ${all} questions, and it's all in your review. Good luck!`);
+      void say(`${goodbye} You answered ${done} of ${all} questions, and it's all in your review. Good luck!`);
     } catch (e) {
       setError(e);
       // The answer itself is saved by now, so trying again must not save it a second time.
@@ -553,7 +565,18 @@ function Lobby({ ai, withVoice, onVoice, onBegin, started }: { ai: boolean; with
   return (
     <Card aria-labelledby={`${id}-t`}>
       <h2 id={`${id}-t`} className="font-display text-headline-sm text-on-surface">{HER} is ready for you</h2>
-      <ul className="mt-3 list-disc space-y-1.5 pl-5 text-body-md text-on-surface">
+      {/* The way in comes first, so that it is in view on a small laptop and on a phone. */}
+      {canListen() ? (
+        <label className="mt-3 flex items-center gap-2 text-body-md text-on-surface">
+          <input type="checkbox" className="size-4 accent-primary" checked={withVoice} onChange={(e) => onVoice(e.target.checked)} aria-describedby={`${id}-p`} />
+          I'll speak my answers
+        </label>
+      ) : (
+        <p className="mt-3 text-body-sm text-on-surface-variant">This browser can't turn speech into text, so type your answers. Chrome, Edge and Safari can.</p>
+      )}
+      <Button className="mt-4 w-full" onClick={onBegin} aria-describedby={`${id}-w`}>{started ? "Continue interview" : "Start interview"}</Button>
+      <p id={`${id}-w`} className="mt-2 text-body-sm text-on-surface-variant">{ai || canListen() ? "Before you start, see below where your words go." : ""}</p>
+      <ul className="mt-4 list-disc space-y-1.5 pl-5 text-body-md text-on-surface">
         <li>She asks each question aloud. Answer by speaking or typing.</li>
         <li>Not sure? Ask “How should I answer this?” You can also say “repeat” or “next question”.</li>
         <li>{ai ? "After each answer she tells you what worked and what to improve." : "After each answer she gives you a tip to check it against."}</li>
@@ -562,21 +585,12 @@ function Lobby({ ai, withVoice, onVoice, onBegin, started }: { ai: boolean; with
         <p className="mt-3 text-body-sm text-on-surface-variant">{HER} sounds best in Google Chrome.</p>
       ) : null}
       {canListen() ? (
-        <>
-          <label className="mt-4 flex items-center gap-2 text-body-md text-on-surface">
-            <input type="checkbox" className="size-4 accent-primary" checked={withVoice} onChange={(e) => onVoice(e.target.checked)} aria-describedby={`${id}-p`} />
-            I'll speak my answers
-          </label>
-          <p id={`${id}-p`} className="mt-1 text-body-sm text-on-surface-variant">
-            Your browser asks for the microphone, turns your voice into text, and may speak {HER}'s words. Most browsers use their maker's online service for that,
-            such as Google's or Microsoft's. We only ever get the text of your answers, and never a recording.
-          </p>
-        </>
-      ) : (
-        <p className="mt-4 text-body-sm text-on-surface-variant">This browser can't turn speech into text, so type your answers. Chrome, Edge and Safari can.</p>
-      )}
+        <p id={`${id}-p`} className="mt-4 text-body-sm text-on-surface-variant">
+          Your browser asks for the microphone, turns your voice into text, and may speak {HER}'s words. Most browsers use their maker's online service for that,
+          such as Google's or Microsoft's. We only ever get the text of your answers, and never a recording.
+        </p>
+      ) : null}
       <AiDataNote className="mt-4" />
-      <Button className="mt-5 w-full" onClick={onBegin}>{started ? "Continue interview" : "Start interview"}</Button>
     </Card>
   );
 }

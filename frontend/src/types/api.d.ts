@@ -3665,6 +3665,11 @@ export interface components {
              * @default
              */
             follow_up: string;
+            /**
+             * Spoken
+             * @default
+             */
+            spoken: string;
             /** Source */
             source: string;
         };

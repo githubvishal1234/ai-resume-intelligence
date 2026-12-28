@@ -65,10 +65,11 @@ def _answers(monkeypatch: pytest.MonkeyPatch, *steps: Any) -> list[Any]:
     return calls
 
 
+@pytest.mark.parametrize("code", ["json_validate_failed", "output_parse_failed"])
 def test_an_answer_that_missed_the_schema_is_asked_for_again(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, code: str
 ) -> None:
-    calls = _answers(monkeypatch, _rejected("json_validate_failed"), _Reply())
+    calls = _answers(monkeypatch, _rejected(code), _Reply())
     question = [LLMMessage(role="user", content="hi")]
     assert _provider().generate_structured(_Answer, question).parsed.text == "ok"
     assert len(calls) == 2

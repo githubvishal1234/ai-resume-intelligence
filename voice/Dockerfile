@@ -19,4 +19,4 @@ COPY --from=model /model/q8.gguf /model/mmproj-her.gguf /model/
 RUN useradd --system --uid 10001 voice
 USER voice
 EXPOSE 9931
-CMD ["/engine/llama-server", "-m", "/model/q8.gguf", "-mm", "/model/mmproj-her.gguf", "-t", "4", "--host", "0.0.0.0", "--port", "9931"]
+CMD ["/engine/llama-server", "-m", "/model/q8.gguf", "-mm", "/model/mmproj-her.gguf", "-t", "4", "-np", "1", "-c", "2048", "-b", "128", "-ub", "64", "--no-warmup", "--host", "0.0.0.0", "--port", "9931"]

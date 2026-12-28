@@ -49,6 +49,6 @@ export const interviewService = {
   ask: (id: string, questionId: string, message: string, draft: string, followUp: string) =>
     api.post<CoachReply>(`/interview/sessions/${id}/answers/${questionId}/ask`, { message, draft, follow_up: followUp }),
   /** One sentence in Ananya's own voice. */
-  speech: (text: string) => requestSound("/interview/speech", { text }, 9_000),
+  speech: (text: string) => requestSound("/interview/speech", { text }, 15_000),
   complete: async (id: string) => session(await api.post<S["PracticeSessionOut"]>(`/interview/sessions/${id}/complete`)),
 };

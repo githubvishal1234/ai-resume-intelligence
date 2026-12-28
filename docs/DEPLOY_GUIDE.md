@@ -248,7 +248,9 @@ The app is complete and in production shape; these are the open items, most impo
 5. **Payments.** Razorpay subscriptions are built but have never taken a real test-mode payment
    or received a webhook: do both with test keys before going live (step 10). There are no GST
    invoices, and nothing to bill agencies: the only paid plan is the job seekers' Pro.
-6. **Paid API plans.** JSearch (job search) and Groq (AI) for real traffic.
+6. **Paid API plans.** JSearch (job search) and Groq (AI) for real traffic. The Groq key in use on
+   2026-12-28 allowed 100 requests a day and 8,000 tokens a minute for the whole site: an interview
+   uses one or two requests and about 1,200 tokens each for every question.
 7. **Website improvements** (designed, not built): an audience split ("For job seekers /
    recruiters / employers") with a `/recruiters` page, a trust row (numbers, quotes, logos), a
    shorter landing page, a larger product screenshot, a fuller footer, an agency plan on Pricing.

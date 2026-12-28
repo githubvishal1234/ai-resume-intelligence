@@ -46,17 +46,38 @@ export function pickVoice<V extends Voice>(voices: readonly V[]): V | null {
 /** As much as Chrome's voices can say at once without falling silent. */
 const LONGEST = 200;
 
+/** A part of a very long sentence is about this long at most: each small phrase by itself sounds choppy. */
+const EASY = 120;
+
+/** Joins each to the one before it wherever that is wanted. */
+const join = (parts: string[], wanted: (before: string, part: string) => boolean) =>
+  parts.reduce<string[]>((out, part) => {
+    const before = out.at(-1);
+    if (before !== undefined && wanted(before, part)) out[out.length - 1] = `${before} ${part}`;
+    else out.push(part);
+    return out;
+  }, []);
+
 /** The text in sentences, and in parts of one that is very long to say: a subtitle shows one at a time. */
 export function pieces(text: string): string[] {
   const cut = (t: string, at: RegExp) => t.replace(at, "$1\n").split("\n");
   return cut(text.trim(), /([.!?]["”’)]?)\s+/g)
-    .flatMap((s) => (aloud(s).length > LONGEST ? cut(s, /([,;:])\s+|\s+(?=and\b)/g) : s))
+    .flatMap((s) => (aloud(s).length > LONGEST ? join(cut(s, /([,;:])\s+|\s+(?=and\b)/g), (a, b) => aloud(`${a} ${b}`).length <= EASY) : s))
     .map((s) => s.trim())
     .filter(Boolean);
 }
 
-/** The sentences of a text as they are said aloud, which is what `recordings` is asked for. */
-export const sentences = (text: string) => pieces(text).map(aloud);
+/** By itself, something as short as "Thank you." comes out rushed in her own voice, so it goes with its neighbour. */
+const SHORT = 20;
+const spokenPieces = (text: string) => {
+  const parts = join(pieces(text), (before) => before.length < SHORT);
+  const last = parts.at(-1);
+  if (parts.length > 1 && last && last.length < SHORT) parts.splice(-2, 2, `${parts.at(-2)} ${last}`);
+  return parts;
+};
+
+/** The sentences of a text as she says them in her own voice, which is what `recordings` is asked for. */
+export const sentences = (text: string) => spokenPieces(text).map(aloud);
 
 /** Edge's natural voices: the best there are for free. */
 const isEdges = (voice: Voice | null) => /online \(natural\)/i.test(voice?.name ?? "");
@@ -127,6 +148,10 @@ export type Speech = {
 const FIRST_SOUND = 105;
 /** Edge's natural voices can take much longer, but tell when they get to a word: wait for it so long. */
 const FIRST_WORD = 800;
+/** So much of a line in her own voice is there before she begins it, in milliseconds. */
+const ENOUGH = 1_500;
+/** How long she rests between two sentences in her own voice at most: longer sounds as if she is stuck. */
+const BREATH = 300;
 /** How slow a voice is that tells no words, against her voice in Chrome: learned as it speaks. */
 let slow = 1;
 
@@ -196,12 +221,23 @@ export function speak(text: string, { silent = false, recordings, onPiece, onNoV
       last = one;
       return one;
     });
-    let rest = 0;
-    for (const [i, one] of coming.entries()) {
-      const recording = await new Promise<Recording | null>((resolve) => {
+    const arrived = (one: Promise<Recording>) =>
+      new Promise<Recording | null>((resolve) => {
         next = () => resolve(null); // stopped while it was still coming
         one.then(resolve, () => resolve(null));
       });
+    // After a short sentence a long one would come too late, so she waits before she begins and not
+    // in the middle.
+    let ready = 0;
+    for (const one of coming) {
+      const recording = ready < ENOUGH ? await arrived(one) : null;
+      if (stopped) return 0;
+      if (!recording) break;
+      ready += recording.phrases.at(-1)![1];
+    }
+    let rest = 0;
+    for (const [i, one] of coming.entries()) {
+      const recording = await arrived(one);
       if (stopped || !recording) return i;
       const { phrases } = recording;
       const end = letters[i + 1] ?? script.length;
@@ -216,7 +252,7 @@ export function speak(text: string, { silent = false, recordings, onPiece, onNoV
       // Her lips rest where the recording does. When that has other pauses than expected, only its end counts.
       const moments = guessed.length === phrases.length ? phrases.flatMap(([a, b], n) => [[a, guessed[n]!.from], [b, guessed[n]!.to]]) : [[0, from], [long, to]];
       until = timeOf(beats, end, script.length);
-      rest = i + 1 < parts.length ? until - to : 0;
+      rest = i + 1 < parts.length ? Math.min(BREATH, until - to) : 0;
       const now = performance.now();
       known = [...moments, [long + rest, until]].map(([ms, at]) => [now + ms!, at!]);
       zero = now;
@@ -227,7 +263,7 @@ export function speak(text: string, { silent = false, recordings, onPiece, onNoV
   };
 
   const run = async () => {
-    const parts = pieces(text);
+    const parts = own ? spokenPieces(text) : pieces(text);
     let spoken = parts.map(aloud);
     let letters: number[] = [];
     const prepare = () => {

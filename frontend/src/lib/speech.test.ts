@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aloud } from "./aloud";
-import { breaths, canListen, command, listen, pickVoice, pieces, speak } from "./speech";
+import { breaths, canListen, command, listen, pickVoice, pieces, sentences, speak } from "./speech";
 
 const voice = (name: string, lang: string) => ({ name, lang });
 
@@ -31,8 +31,10 @@ describe("pieces", () => {
   it("cuts at sentences, not inside names or numbers, and cuts very long ones at commas", () => {
     expect(pieces("You used Node.js for 2.5 years. What next? Tell me.")).toEqual(["You used Node.js for 2.5 years.", "What next?", "Tell me."]);
     const long = Array.from({ length: 12 }, (_, i) => `a fairly long clause number ${i}`).join(", ");
-    expect(pieces(long).length).toBeGreaterThan(5);
     expect(pieces(long).join(" ")).toBe(long);
+    // In parts that are easy to say, and not at every comma.
+    expect(pieces(long).every((p) => p.length <= 120)).toBe(true);
+    expect(pieces(long)).toHaveLength(4);
   });
 
   it("goes by how long it is to say, numbers and all", () => {
@@ -40,6 +42,16 @@ describe("pieces", () => {
     expect(figures.length).toBeLessThan(200);
     expect(pieces(figures).join(" ")).toBe(figures);
     expect(Math.max(...pieces(figures).map((p) => aloud(p).length))).toBeLessThan(200);
+  });
+});
+
+describe("sentences", () => {
+  it("has nothing too short to be said well by itself", () => {
+    expect(sentences("Thank you. What worked well: the result. Good luck!")).toEqual(["Thank you. What worked well: the result. Good luck!"]);
+    expect(sentences("What is your biggest weakness? Name a real one.")).toEqual(["What is your biggest weakness? Name a real one."]);
+    expect(sentences("Tell me about your last project. What was the hardest part of it?")).toHaveLength(2);
+    expect(sentences("Hello.")).toEqual(["Hello."]);
+    expect(sentences("")).toEqual([]);
   });
 });
 

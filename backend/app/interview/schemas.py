@@ -35,6 +35,8 @@ class Feedback(BaseModel):
     strengths: list[str] = Field(default_factory=list, max_length=5)
     improvements: list[str] = Field(default_factory=list, max_length=5)
     follow_up: str = Field(default="", max_length=400)
+    # What Ananya says aloud about it. Empty in feedback from before she had her own words.
+    spoken: str = Field(default="", max_length=600)
 
 
 class AskIn(BaseModel):
