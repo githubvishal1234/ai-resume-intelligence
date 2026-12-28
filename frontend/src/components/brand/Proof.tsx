@@ -4,21 +4,28 @@ import { cn } from "@/lib/cn";
 /**
  * The product's own mark, taken from its logo: a line of a resume that turns into a tick.
  * A proven line ends in the tick, one that is only listed stops short, a missing one is broken.
+ * One that starts whole and then breaks up is partly met, which only a whole requirement can be.
  * It means this and nothing else, wherever it appears.
  */
-export type Proof = "proven" | "listed" | "missing";
+export type Proof = "proven" | "partly" | "listed" | "missing";
 
-/** The match engine's words for the same three states. */
+/** The match engine's words, for a single skill: that is proven, only listed or missing. */
 export const PROOF_OF = { strong: "proven", partial: "listed", missing: "missing" } as const satisfies Record<string, Proof>;
 
-/** The mark for something a job asks for. Met by similar words alone, it has no line to prove it. */
-export const proofOf = (status: keyof typeof PROOF_OF, evidence: readonly unknown[]): Proof =>
-  status === "strong" && !evidence.length ? "listed" : PROOF_OF[status];
+/**
+ * The mark for something a job asks for (same rule: _mark in backend/app/matching/router.py). Between
+ * proven and only listed it is partly met: one skill of two, too few years, or similar words alone.
+ */
+export const proofOf = (status: keyof typeof PROOF_OF, evidence: readonly { kind: string }[]): Proof =>
+  status === "missing" ? "missing"
+  : status === "strong" && evidence.length ? "proven"
+  : evidence.length && evidence.every(({ kind }) => !proves(kind)) ? "listed"
+  : "partly";
 
 /** Whether a line of evidence proves anything: the skills list and the summary only name a skill. */
 export const proves = (kind: string) => kind !== "skill" && kind !== "summary";
 
-const SAID: Record<Proof, string> = { proven: "Proven", listed: "Only listed", missing: "Missing" };
+const SAID: Record<Proof, string> = { proven: "Proven", partly: "Partly met", listed: "Only listed", missing: "Missing" };
 
 export function ProofIcon({ state, className = "w-7" }: { state: Proof; className?: string }) {
   return (
@@ -27,6 +34,8 @@ export function ProofIcon({ state, className = "w-7" }: { state: Proof; classNam
         <path d="M2 8.5h8l4.5 4.8L25.5 2.2" className="stroke-proof" />
       ) : state === "listed" ? (
         <path d="M2 8.5h12" className="stroke-outline" />
+      ) : state === "partly" ? (
+        <path d="M2 8.5h10M17.5 8.5h2M25 8.5h.1" className="stroke-outline" />
       ) : (
         <path d="M2 8.5h3.5M10.5 8.5H14M19 8.5h3.5" className="stroke-critical" />
       )}
@@ -36,7 +45,7 @@ export function ProofIcon({ state, className = "w-7" }: { state: Proof; classNam
 
 /** Words underlined by the mark. `draw`: the line is drawn when it appears (off with reduced motion). */
 export function ProofText({ state = "proven", draw = false, children }: { state?: Proof; draw?: boolean; children: string }) {
-  if (state !== "proven") return <span className={cn("proof", state === "listed" ? "proof-line-listed" : "proof-line-missing")}>{children}</span>;
+  if (state !== "proven") return <span className={cn("proof", state === "missing" ? "proof-line-missing" : "proof-line-listed")}>{children}</span>;
   // The tick stays on the same row as the last word, or as the end of one too long for a row.
   const last = Math.max(children.lastIndexOf(" ") + 1, children.length - 20);
   return (

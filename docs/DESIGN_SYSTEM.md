@@ -11,13 +11,14 @@ changing values, not class names.
 ## The proof mark
 The one thing people should recognise without seeing the logo (`components/brand/Proof.tsx`). A line
 under words that ends in the logo's tick means *proven*, a line that stops means *only listed*, a
-broken red line means *missing*. It means this everywhere: the dashboard, the scorecard, job search,
+broken red line means *missing*. A whole requirement can also be *partly met* (one skill of two, too
+few years, a lower degree): its line starts whole and then breaks up. It means this everywhere: the dashboard, the scorecard, job search,
 tailoring, the lists of jobs and applications, Ananya's replies, both portals, sign-in and the
 product page.
 - `ProofText` underlines the words themselves, `ProofIcon` is the mark on its own, and `ProofRows`
   sets what is asked for beside the line that proves it. `ProofSheet` is the same on paper.
 - Only a line that shows something done carries it. The skills list and the summary only name a
-  skill (`proves`), and a requirement met by similar words alone has no line at all (`proofOf`).
+  skill (`proves`), and a requirement met by similar words alone is only partly met (`proofOf`).
 - Its amber is the `proof` token (`#d97706` on white, `#fbbf24` on green and in the dark theme) and
   is used for nothing else. The mark is never the only sign:
   each state is also said in words, for screen readers too.

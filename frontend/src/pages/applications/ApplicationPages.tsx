@@ -108,6 +108,8 @@ export function ApplicationsPage() {
 
 function ApplicationCard({ application: a }: { application: ApplicationSummary }) {
   const match = useMatchList().data?.find((m) => m.job_id === a.job_id);
+  // The job's latest match can be of another resume than the one that was sent, or of another version.
+  const same = match?.resume_id === a.resume_id && match?.resume_version === a.resume_version;
   return (
     <Card className="lift relative">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -123,7 +125,7 @@ function ApplicationCard({ application: a }: { application: ApplicationSummary }
             {a.applied_on ? `Applied ${formatDay(a.applied_on)}` : `Added ${formatDate(a.created_at)}`}
             {a.resume_title ? ` · ${a.resume_title} v${a.resume_version}` : ""}
           </p>
-          {match ? <ProofCounts match={match} /> : null}
+          {match ? <ProofCounts match={match} named={!same} /> : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {a.follow_up_due ? (
@@ -133,6 +135,7 @@ function ApplicationCard({ application: a }: { application: ApplicationSummary }
           ) : a.follow_up_on && !CLOSED.has(a.status) ? (
             <Pill>Follow up {formatDay(a.follow_up_on)}</Pill>
           ) : null}
+          {match?.stale ? <Pill tone="missing">Match out of date</Pill> : null}
           <StatusPill status={a.status} />
         </div>
       </div>
