@@ -376,7 +376,7 @@ function Room({ session: s, firstName, ai, onBegin }: { session: PracticeSession
       />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
         <section aria-label={`Video call with ${HER}`} className="interview-call relative isolate z-[5] overflow-hidden rounded-panel bg-ink-deep ring-1 ring-hairline">
-          <Interviewer talks={talks} />
+          <Interviewer talks={talks} speech={speech} />
           <div className="absolute left-3 top-3 flex items-center gap-2">
             <span className="rounded-full bg-ink-deep/75 px-3 py-1 text-label-sm font-semibold text-on-ink">{HER} · AI {INTERVIEWER.role}</span>
             {status ? (

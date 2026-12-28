@@ -103,7 +103,7 @@ export function MeetAnanya({ start }: { start: string }) {
         <div>
           <div className="relative overflow-hidden rounded-panel">
             {met ? (
-              <Interviewer talks={talks} />
+              <Interviewer talks={talks} speech={speech} />
             ) : (
               <img src={INTERVIEWER.portrait} alt={`${HER}, the AI interviewer`} width={1280} height={720} loading="lazy" className="aspect-video w-full object-cover object-[50%_20%]" />
             )}
