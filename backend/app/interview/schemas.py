@@ -35,12 +35,18 @@ class Feedback(BaseModel):
     strengths: list[str] = Field(default_factory=list, max_length=5)
     improvements: list[str] = Field(default_factory=list, max_length=5)
     follow_up: str = Field(default="", max_length=400)
+    # What Ananya says aloud about it. Empty in feedback from before she had her own words.
+    spoken: str = Field(default="", max_length=600)
 
 
 class AskIn(BaseModel):
     message: str = Field(min_length=1, max_length=2_000)
     draft: str = Field(default="", max_length=10_000, description="The answer, if not saved yet.")
     follow_up: str = Field(default="", max_length=400, description="Her follow-up, if asked.")
+
+
+class SpeechIn(BaseModel):
+    text: str = Field(min_length=1, max_length=400)
 
 
 class AskOut(BaseModel):

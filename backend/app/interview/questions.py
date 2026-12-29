@@ -1,4 +1,4 @@
-"""Deterministic interview question bank (`interview-rules-v2`).
+"""Deterministic interview question bank (`interview-rules-v3`).
 
 Questions come from three sources, and each one says why it was asked:
 - the job's requirements and responsibilities,
@@ -17,11 +17,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.interview.wording import about_duty, about_gap, about_requirement, about_skill, near_skill
 from app.jobs.analyzer import JobAnalysis
 from app.matching.matcher import EvidenceRef, MatchResult
 from app.resumes.content import ResumeContent
+from app.skills.vocabulary import find_skills
+from app.tailoring.factcheck import master_text
 
-METHOD_VERSION = "interview-rules-v2"  # v2: the HR questions
+METHOD_VERSION = "interview-rules-v3"  # v2: the HR questions; v3: worded as they are spoken
 
 Category = Literal["opening", "experience", "technical", "gap", "role", "behavioral", "hr"]
 
@@ -215,18 +218,22 @@ def build_questions(
         and r.status in ("strong", "partial")
         and any(e.kind in ("experience", "project") for e in r.evidence)
     ]
-    for r in shown[:MAX_EXPERIENCE]:
+    for turn, r in enumerate(shown[:MAX_EXPERIENCE]):
         refs = [e for e in r.evidence if e.kind in ("experience", "project")][:2]
         questions.append(
             Question(
                 id=_qid("experience", r.requirement_id),
                 category="experience",
-                text=f"The role asks for: “{r.text.rstrip('.')}”. Which example from your "
-                "work shows this best?",
+                text=about_requirement(r.text, turn),
                 why=f"{r.tier.capitalize()} in the posting, and your resume has evidence for it.",
                 requirement_ids=[r.requirement_id],
                 evidence=refs,
-                tips=[STAR_TIP, f"Your resume already points to: {refs[0].label}."],
+                tips=[
+                    STAR_TIP,
+                    "Your resume already points to: "
+                    + " and ".join(dict.fromkeys(e.label for e in refs))
+                    + ".",
+                ],
             )
         )
 
@@ -237,12 +244,12 @@ def build_questions(
         for g in result.skills
         if g.tier == tier and g.status in ("strong", "partial")
     ]
-    for g in have[:MAX_TECHNICAL]:
+    for turn, g in enumerate(have[:MAX_TECHNICAL]):
         questions.append(
             Question(
                 id=_qid("technical", g.skill),
                 category="technical",
-                text=f"How have you used {g.skill}, and what would you do differently next time?",
+                text=about_skill(g.skill, turn),
                 why=f"{g.skill} is a {g.tier.replace('_', ' ')} skill for this job, and your "
                 "resume mentions it.",
                 requirement_ids=requirements_naming(g.skill),
@@ -261,11 +268,12 @@ def build_questions(
         for g in result.skills
         if g.severity == severity and not g.covered_by_alternative
     ]
-    for g in gaps[:MAX_GAPS]:
+    known = find_skills(master_text(resume))
+    for turn, g in enumerate(gaps[:MAX_GAPS]):
         missing = g.status == "missing"
+        near = near_skill(g.skill, known)
         text = (
-            f"This role asks for {g.skill}, which your resume doesn't show. How would you "
-            "handle that?"
+            about_gap(g.skill, near, turn)
             if missing
             else f"Your resume shows some {g.skill}. How deep is your experience with it?"
         )
@@ -285,13 +293,12 @@ def build_questions(
             )
         )
 
-    for resp in job.responsibilities[:MAX_ROLE]:
+    for turn, resp in enumerate(job.responsibilities[:MAX_ROLE]):
         questions.append(
             Question(
                 id=_qid("role", resp),
                 category="role",
-                text=f"This role involves: “{resp.rstrip('.')}”. How would you approach it in "
-                "your first few months?",
+                text=about_duty(resp, turn),
                 why="Taken from the job's responsibilities.",
                 tips=["Show how you would learn the context first, then one concrete first step."],
             )

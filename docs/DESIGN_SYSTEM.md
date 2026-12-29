@@ -87,14 +87,18 @@ product page.
 - **Ananya** (`components/interview/Interviewer.tsx`): the practice interviewer, two clips of a
   generated person (`assets/interviewer/CREDITS.md`), one talking and one listening. She is always
   labelled as AI. What she says also shows as subtitles, every answer can be typed, and reduced
-  motion shows her portrait instead of the clips. Her voice is the browser's own, chosen to match
+  motion shows her portrait instead of the clips. Her own voice (`voice/README.md`) is the one of
+  the clip she was made with. Without it the browser speaks, in a voice chosen to match
   her: Indian, and a woman's in her thirties (`FITS` in `lib/speech.ts`). Chrome has the best one.
 - **How she talks:** natural comes before exact. Lips drawn to fit every sound were tried and looked
   like a robot's. Instead the talking clip stays one film, played a little slower or faster so that
   her lips rest when her voice does and stop when it stops (`components/interview/footage.ts`). The
-  page can't hear the voice, so `lib/phrases.ts` goes by how long each phrase is to say, measured in
+  page can't hear a browser's voice, so `lib/phrases.ts` goes by how long each phrase is to say, measured in
   Chrome. The lines that never change were timed one by one (`lib/heard.ts`; time them again when
   they change), and Edge tells which word she is at.
+  Steady comes first: the clip keeps a speed for 0.4 seconds at least, never slower than 0.6, because
+  following her voice more closely looked as if she was stuck. When a sentence is late she looks on in
+  the listening clip. In her own voice each sentence is a recording, whose real pauses are used (`lib/recorded.ts`).
 - **On dark panels:** on the Pro plan card and the Market Map's gap panel, primary buttons turn
   white and secondary ones outlined (child selectors in those components).
 

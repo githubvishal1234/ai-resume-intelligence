@@ -5,39 +5,9 @@ import { Interviewer, INTERVIEWER } from "@/components/interview/Interviewer";
 import { ButtonLink } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import type { Speech } from "@/lib/speech";
+import { helpOf, recordingOf, SAMPLES } from "./ananyaSamples";
 
 const { name: HER } = INTERVIEWER;
-
-type Sample = { short: string; ask: string; help: string; proven?: string; worked: string; improve: string; next: string };
-
-// Written for this page, in the way she really replies (backend/app/interview/coach.py).
-const SAMPLES: Sample[] = [
-  {
-    short: "About your work",
-    ask: "Tell me about something you built that had to stay up.",
-    help: "Say what it was, how big it was, and the result. Then say in one sentence what you did on the day it nearly went down.",
-    proven: "I designed REST APIs serving 2M requests a day with 99.95% uptime.",
-    worked: "You named the system, its size and the result.",
-    improve: "Say what you did yourself, not only the team.",
-    next: "What happened the last time it went down?",
-  },
-  {
-    short: "Your weakness",
-    ask: "What is your biggest weakness?",
-    help: "Name a real one, and spend most of the answer on what you do about it. For example: I used to take on too much myself, so now I plan each week with my lead.",
-    worked: "A real weakness, and a habit that helps.",
-    improve: "Add one result, such as a release that went out on time.",
-    next: "When did handing work over go wrong?",
-  },
-  {
-    short: "Your salary",
-    ask: "What are your salary expectations?",
-    help: "Give a range you would accept, and say what it is based on. Find out the usual pay for this job in your city first.",
-    worked: "A clear range, with a reason behind it.",
-    improve: "Ask for their budget before you give your number.",
-    next: "What is your notice period?",
-  },
-];
 
 /** The practice interviewer on the home page: visitors can hear her ask, and how she would help. */
 export function MeetAnanya({ start }: { start: string }) {
@@ -73,6 +43,7 @@ export function MeetAnanya({ start }: { start: string }) {
       return;
     }
     speech.current = voice.speak(text, {
+      recordings: recordingOf,
       onPiece: (piece) => turn.current === mine && setLine(piece),
       onNoVoice: () => setTrouble("This browser has no voice for her, so read her words on the picture."),
     });
@@ -115,7 +86,7 @@ export function MeetAnanya({ start }: { start: string }) {
             <button type="button" onClick={() => (talks ? hush() : void say(s.ask))} className="inline-flex h-12 min-w-44 items-center justify-center gap-2 rounded-control bg-primary px-5 text-body-lg font-semibold text-on-primary hover:bg-primary-hover">
               {talks ? <Square className="size-4 fill-current" aria-hidden /> : <Volume2 className="size-5" aria-hidden />} {talks ? "Stop" : "Hear her ask"}
             </button>
-            <button type="button" onClick={() => void say(`${s.help}${s.proven ? ` For example: ${s.proven}` : ""}`)} className="inline-flex h-12 items-center gap-2 rounded-control border border-hairline-strong px-5 text-body-lg font-semibold text-on-surface hover:bg-surface-container-low">
+            <button type="button" onClick={() => void say(helpOf(s))} className="inline-flex h-12 items-center gap-2 rounded-control border border-hairline-strong px-5 text-body-lg font-semibold text-on-surface hover:bg-surface-container-low">
               <Lightbulb className="size-5" aria-hidden /> How should I answer?
             </button>
           </div>

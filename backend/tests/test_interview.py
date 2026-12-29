@@ -111,7 +111,7 @@ def test_ananya_uses_the_resume_and_reports_numbers_it_does_not_have(
 # ---- API -------------------------------------------------------------------------------
 def test_prep_uses_master_and_lists(user_client: TestClient) -> None:
     prep = _prep(user_client)
-    assert prep["method_version"] == "interview-rules-v2"
+    assert prep["method_version"] == "interview-rules-v3"
     assert prep["resume_version"] == 1 and prep["company"] == "Acme"
     assert prep["question_count"] == len(prep["questions"]) > 5
     listed = user_client.get(f"{API}/preps").json()
@@ -233,6 +233,7 @@ def test_evaluation_with_a_provider_keeps_the_answer_out_of_the_system_prompt(
         "strengths": ["Clear structure."],
         "improvements": ["Add the result."],
         "follow_up": "What was the result?",
+        "spoken": "",
         "source": "fake (fake-1)",
     }
     system = [m for m in _FakeCoach.seen if m.role == "system"]

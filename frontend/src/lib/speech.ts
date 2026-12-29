@@ -1,10 +1,13 @@
 /**
- * The interviewer's voice and hearing: the browser's own speech, so an interview costs nothing per
- * minute. Browsers differ a lot here, so every step has a way on when speech is missing or stalls.
+ * The interviewer's voice and hearing. Her own voice comes as recordings (recorded.ts), where there
+ * are any. Otherwise the browser speaks for her, and it always does the hearing, so an interview
+ * costs nothing per minute. Browsers differ a lot here, so every step has a way on when speech is
+ * missing or stalls.
  */
 
 import { aloud } from "./aloud";
 import { beatsOf, timeOf, type Beat } from "./phrases";
+import { player, type Recording, type Recordings } from "./recorded";
 
 type Voice = Pick<SpeechSynthesisVoice, "name" | "lang">;
 
@@ -43,14 +46,38 @@ export function pickVoice<V extends Voice>(voices: readonly V[]): V | null {
 /** As much as Chrome's voices can say at once without falling silent. */
 const LONGEST = 200;
 
+/** A part of a very long sentence is about this long at most: each small phrase by itself sounds choppy. */
+const EASY = 120;
+
+/** Joins each to the one before it wherever that is wanted. */
+const join = (parts: string[], wanted: (before: string, part: string) => boolean) =>
+  parts.reduce<string[]>((out, part) => {
+    const before = out.at(-1);
+    if (before !== undefined && wanted(before, part)) out[out.length - 1] = `${before} ${part}`;
+    else out.push(part);
+    return out;
+  }, []);
+
 /** The text in sentences, and in parts of one that is very long to say: a subtitle shows one at a time. */
 export function pieces(text: string): string[] {
   const cut = (t: string, at: RegExp) => t.replace(at, "$1\n").split("\n");
   return cut(text.trim(), /([.!?]["”’)]?)\s+/g)
-    .flatMap((s) => (aloud(s).length > LONGEST ? cut(s, /([,;:])\s+|\s+(?=and\b)/g) : s))
+    .flatMap((s) => (aloud(s).length > LONGEST ? join(cut(s, /([,;:])\s+|\s+(?=and\b)/g), (a, b) => aloud(`${a} ${b}`).length <= EASY) : s))
     .map((s) => s.trim())
     .filter(Boolean);
 }
+
+/** By itself, something as short as "Thank you." comes out rushed in her own voice, so it goes with its neighbour. */
+const SHORT = 20;
+const spokenPieces = (text: string) => {
+  const parts = join(pieces(text), (before) => before.length < SHORT);
+  const last = parts.at(-1);
+  if (parts.length > 1 && last && last.length < SHORT) parts.splice(-2, 2, `${parts.at(-2)} ${last}`);
+  return parts;
+};
+
+/** The sentences of a text as she says them in her own voice, which is what `recordings` is asked for. */
+export const sentences = (text: string) => spokenPieces(text).map(aloud);
 
 /** Edge's natural voices: the best there are for free. */
 const isEdges = (voice: Voice | null) => /online \(natural\)/i.test(voice?.name ?? "");
@@ -121,19 +148,26 @@ export type Speech = {
 const FIRST_SOUND = 105;
 /** Edge's natural voices can take much longer, but tell when they get to a word: wait for it so long. */
 const FIRST_WORD = 800;
+/** So much of a line in her own voice is there before she begins it, in milliseconds. */
+const ENOUGH = 1_500;
+/** How long she rests between two sentences in her own voice at most: longer sounds as if she is stuck. */
+const BREATH = 300;
 /** How slow a voice is that tells no words, against her voice in Chrome: learned as it speaks. */
 let slow = 1;
 
 /**
  * Says the text, telling `onPiece` each part as it starts. When `silent`, or without a voice, it
- * only takes the time that saying it would. `onNoVoice`: this browser has none.
+ * only takes the time that saying it would. `onNoVoice`: this browser has none. With `recordings`
+ * it is said in her own voice, and from the first one that fails on in the browser's.
  */
-export function speak(text: string, { silent = false, onPiece, onNoVoice }: {
+export function speak(text: string, { silent = false, recordings, onPiece, onNoVoice }: {
   silent?: boolean;
+  recordings?: Recordings;
   onPiece?: (piece: string) => void;
   onNoVoice?: () => void;
 } = {}): Speech {
   const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+  const own = recordings && !silent ? player() : null; // now, while the click still counts
   let stopped = false;
   let next = () => undefined as void;
   // Her clock: what she says and when, the moment it was at zero, and how far she can be by now.
@@ -142,8 +176,11 @@ export function speak(text: string, { silent = false, onPiece, onNoVoice }: {
   let zero: number | null = null;
   let until = 0;
   let pace = 1;
+  /** In a recording: moments, and how far she is at each. */
+  let known: [moment: number, at: number][] = [];
   /** She is at this letter, and will not get past that one before she is heard of again. */
   const reached = (letter: number, end: number) => {
+    known = [];
     zero = performance.now() - timeOf(beats, letter, script.length) * pace;
     until = timeOf(beats, end, script.length);
   };
@@ -171,22 +208,89 @@ export function speak(text: string, { silent = false, onPiece, onNoVoice }: {
     }
   };
 
+  /** Says the parts in her own voice, until one has no recording. Tells how many were said. */
+  const play = async (get: Recordings, { load }: NonNullable<typeof own>, parts: string[], spoken: string[], letters: number[]) => {
+    // Each is asked for as soon as the one before has come, so that it is there in time.
+    let last: Promise<unknown> = Promise.resolve();
+    const coming = spoken.map((words) => {
+      const one = last.then(() => {
+        if (stopped) throw new Error("stopped");
+        return get(words).then(load);
+      });
+      one.catch(() => undefined); // seen to below, if she gets that far
+      last = one;
+      return one;
+    });
+    const arrived = (one: Promise<Recording>) =>
+      new Promise<Recording | null>((resolve) => {
+        next = () => resolve(null); // stopped while it was still coming
+        one.then(resolve, () => resolve(null));
+      });
+    // After a short sentence a long one would come too late, so she waits before she begins and not
+    // in the middle.
+    let ready = 0;
+    for (const one of coming) {
+      const recording = ready < ENOUGH ? await arrived(one) : null;
+      if (stopped) return 0;
+      if (!recording) break;
+      ready += recording.phrases.at(-1)![1];
+    }
+    let rest = 0;
+    for (const [i, one] of coming.entries()) {
+      const recording = await arrived(one);
+      if (stopped || !recording) return i;
+      const { phrases } = recording;
+      const end = letters[i + 1] ?? script.length;
+      const guessed = beats.filter(({ talks, at }) => talks && at >= letters[i]! && at < end);
+      const from = guessed[0]?.from ?? timeOf(beats, letters[i]!, script.length);
+      const to = guessed.at(-1)?.to ?? from;
+      const long = phrases.at(-1)![1];
+      const soon = recording.play(rest);
+      await wait(soon);
+      if (stopped) return i;
+      onPiece?.(parts[i]!);
+      // Her lips rest where the recording does. When that has other pauses than expected, only its end counts.
+      const moments = guessed.length === phrases.length ? phrases.flatMap(([a, b], n) => [[a, guessed[n]!.from], [b, guessed[n]!.to]]) : [[0, from], [long, to]];
+      until = timeOf(beats, end, script.length);
+      rest = i + 1 < parts.length ? Math.min(BREATH, until - to) : 0;
+      const now = performance.now();
+      known = [...moments, [long + rest, until]].map(([ms, at]) => [now + ms!, at!]);
+      zero = now;
+      await wait(long + Math.max(0, rest - 80)); // the next one is planned a little ahead
+      if (stopped) return i;
+    }
+    return parts.length;
+  };
+
   const run = async () => {
+    const parts = own ? spokenPieces(text) : pieces(text);
+    let spoken = parts.map(aloud);
+    let letters: number[] = [];
+    const prepare = () => {
+      letters = spoken.map((_, i) => [...spoken.slice(0, i), ""].join(" ").length); // where each starts
+      script = spoken.join(" ");
+      beats = beatsOf(script);
+    };
+    let first = 0;
+    if (recordings && own) {
+      synth?.cancel();
+      prepare();
+      first = await play(recordings, own, parts, spoken, letters);
+      if (stopped || first === parts.length) return;
+    }
     const voices = silent || !synth ? [] : await installedVoices();
     if (stopped) return;
     const voice = pickVoice(voices);
     if (voices.length) synth?.cancel();
     else if (!silent) onNoVoice?.();
-    const parts = pieces(text);
     // A voice of another language reads English, but not digits, which it says in its own.
-    const spoken = voice && /^en/i.test(voice.lang) ? parts : parts.map(aloud);
-    const letters = spoken.map((_, i) => [...spoken.slice(0, i), ""].join(" ").length); // where each starts
-    script = spoken.join(" ");
-    beats = beatsOf(script);
-    if (!synth || !voices.length) return show(parts, letters);
+    if (!first) {
+      if (voice && /^en/i.test(voice.lang)) spoken = parts;
+      prepare();
+    }
+    if (!synth || !voices.length) return show(parts, letters, first);
     const { pitch = 1, rate = 1 } = FITS.find(({ name }) => name.test(voice?.name ?? "")) ?? {};
-    let first = 0;
-    for (const breath of breaths(spoken, voice)) {
+    for (const breath of breaths(spoken.slice(first), voice)) {
       if (stopped) return;
       const begin = first;
       const start = letters[begin]!;
@@ -248,10 +352,19 @@ export function speak(text: string, { silent = false, onPiece, onNoVoice }: {
   return {
     done: run().finally(() => (zero = null)),
     beats: () => beats,
-    in: (ahead) => (zero === null ? null : Math.min((performance.now() + ahead - zero) / pace, until)),
+    in: (ahead) => {
+      if (zero === null) return null;
+      const moment = performance.now() + ahead;
+      if (!known.length) return Math.min((moment - zero) / pace, until);
+      const n = known.findIndex(([when]) => when > moment);
+      if (n <= 0) return known.at(n)![1]; // before the first, or after the last
+      const [[a, from], [b, to]] = [known[n - 1]!, known[n]!];
+      return from + ((moment - a) / (b - a)) * (to - from);
+    },
     stop: () => {
       stopped = true;
       zero = null;
+      own?.stop();
       if (!silent) synth?.cancel();
       next();
     },

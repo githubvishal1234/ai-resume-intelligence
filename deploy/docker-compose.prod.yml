@@ -47,6 +47,19 @@ services:
       timeout: 5s
       retries: 5
 
+  # Ananya's own voice (voice/README.md). Off unless COMPOSE_PROFILES=voice is in deploy/.env.
+  voice:
+    build: ../voice
+    profiles: [voice]
+    restart: unless-stopped
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9931/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    # No ports published: only the API reaches it.
+
   web:
     build: ../frontend
     restart: unless-stopped

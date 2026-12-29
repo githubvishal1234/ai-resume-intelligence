@@ -11,7 +11,14 @@ import { calmLike, clipAt, plan, ROUND } from "./footage";
 /** The practice interviewer. She is not a real person: see assets/interviewer/CREDITS.md. */
 export const INTERVIEWER = { name: INTERVIEWER_NAME, role: "HR manager", portrait };
 
-const AHEAD = 300; // milliseconds: how soon the clip should be where her voice is
+// The clip keeps a steady speed and gets back in step slowly. Following her voice closely changed the
+// speed seven times a second and nearly stopped her in every pause: it looked as if she was stuck.
+const AHEAD = 400; // milliseconds: how far to look for the speed to come
+const CATCH_UP = 1_000; // milliseconds: how soon it should be back in step
+const STEADY = 400; // milliseconds: how long a speed is kept at least
+const SLOWEST = 0.6;
+const FASTEST = 1.25;
+const LATE = 200; // milliseconds: her voice has stopped for the next recording, not for a rest
 
 /**
  * Ananya on a video call: one clip while she listens, and while her voice is heard another, played
@@ -37,8 +44,12 @@ export function Interviewer({ talks, speech, className }: { talks: boolean; spee
     let steps: ReturnType<typeof plan> = [];
     let rounds = 0;
     let before = 0;
+    let changed = -STEADY;
+    let last = { at: -1, moment: 0 }; // where her voice was, and since when
     const follow = () => {
+      const at = speech.current?.in(0) ?? null;
       const soon = speech.current?.in(AHEAD) ?? null;
+      const moment = performance.now();
       const known = speech.current?.beats() ?? [];
       if (known.length && known !== beats) {
         beats = known;
@@ -46,14 +57,27 @@ export function Interviewer({ talks, speech, className }: { talks: boolean; spee
         rounds = Math.floor(steps[0]!.at / ROUND);
         before = clip.currentTime = steps[0]!.at % ROUND; // her lips are together there
       }
-      if (soon === null || !steps.length) return;
+      if (at === null || soon === null || !steps.length) return;
+      if (at !== last.at) last = { at, moment };
+      else if (moment - last.moment >= LATE) {
+        // Waiting for the next recording: she looks on in the other clip, and doesn't freeze.
+        if (!clip.paused) {
+          other.currentTime = calmLike(clip.currentTime);
+          setHeard(false);
+          clip.pause();
+        }
+        return;
+      }
       setHeard(true);
       if (clip.currentTime < before - ROUND / 2) rounds++;
       before = clip.currentTime;
-      const speed = ((clipAt(steps, soon) - (rounds * ROUND + before)) * 1000) / AHEAD;
-      if (speed < 0.1) return clip.pause(); // she rests, or is still to be heard
-      const rate = Math.min(1.8, speed);
-      if (Math.abs(rate - clip.playbackRate) > 0.04) clip.playbackRate = rate;
+      const here = clipAt(steps, at);
+      const speed = ((clipAt(steps, soon) - here) * 1000) / AHEAD + ((here - (rounds * ROUND + before)) * 1000) / CATCH_UP;
+      const rate = Math.min(FASTEST, Math.max(SLOWEST, speed));
+      if (Math.abs(rate - clip.playbackRate) > 0.1 && moment - changed >= STEADY) {
+        clip.playbackRate = rate;
+        changed = moment;
+      }
       if (clip.paused) void clip.play()?.catch(() => undefined);
     };
     const every = setInterval(follow, 50);

@@ -194,6 +194,7 @@ Each turns on as soon as its settings are in `deploy/.env` and you run
 | Password reset and recruiter email alerts | `EMAIL_PROVIDER=smtp`, `EMAIL_FROM`, `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Any provider with SMTP: Zoho Mail, Brevo, Amazon SES, Google Workspace. Use a sending domain you own. |
 | AI writing help | `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | Groq is set up in `.env.example`. `AI_DAILY_LIMIT_PER_USER` caps cost per person per day. Check Groq's current limits and pricing for your traffic. |
 | Live job search | `JSEARCH_API_KEY` | Each page of 10 openings uses one paid request. The free plan (200 a month) is only enough for testing. |
+| Ananya's own voice | `COMPOSE_PROFILES=voice` and `VOICE_URL=http://voice:9931` | Needs a server with **8 GB RAM and 4 CPUs**. The first start downloads 2 GB: run `docker compose -f docker-compose.prod.yml up -d --build`. **Not yet run on a Linux server:** try an interview after turning it on, and if she pauses for long between sentences the server is too slow; empty both settings and the browser speaks for her. |
 | Pro payments | the five `RAZORPAY_*` settings | Live keys only (the app refuses `rzp_test_` keys in production). Create the plans once with `docker compose -f docker-compose.prod.yml exec api python -m app.billing.create_plans`, then add the webhook `https://<your domain>/api/v1/billing/webhooks/razorpay` in Razorpay with the `subscription.*` events. |
 | Close sign-ups | `REGISTRATION_ENABLED=false` | Only existing accounts can sign in. |
 
@@ -247,7 +248,9 @@ The app is complete and in production shape; these are the open items, most impo
 5. **Payments.** Razorpay subscriptions are built but have never taken a real test-mode payment
    or received a webhook: do both with test keys before going live (step 10). There are no GST
    invoices, and nothing to bill agencies: the only paid plan is the job seekers' Pro.
-6. **Paid API plans.** JSearch (job search) and Groq (AI) for real traffic.
+6. **Paid API plans.** JSearch (job search) and Groq (AI) for real traffic. The Groq key in use on
+   2026-12-28 allowed 100 requests a day and 8,000 tokens a minute for the whole site: an interview
+   uses one or two requests and about 1,200 tokens each for every question.
 7. **Website improvements** (designed, not built): an audience split ("For job seekers /
    recruiters / employers") with a `/recruiters` page, a trust row (numbers, quotes, logos), a
    shorter landing page, a larger product screenshot, a fuller footer, an agency plan on Pricing.

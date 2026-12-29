@@ -9,6 +9,7 @@ from app.ai.registry import ai_status
 from app.auth.deps import CurrentAuth
 from app.benchmarks.base import get_benchmark_provider
 from app.core.config import Settings, get_settings
+from app.interview import voice
 from app.jobs.sources import registered_adapters
 from app.jobsearch import jsearch
 from app.mail.base import email_status
@@ -45,6 +46,10 @@ class JobSearchCapability(BaseModel):
     provider: str | None
 
 
+class VoiceCapability(BaseModel):
+    configured: bool
+
+
 class CapabilitiesOut(BaseModel):
     """What this deployment can actually do. The UI uses this to show honest
     'not configured' states instead of pretending integrations exist."""
@@ -55,6 +60,7 @@ class CapabilitiesOut(BaseModel):
     benchmarks: BenchmarkCapability
     job_sources: JobSourcesCapability
     job_search: JobSearchCapability
+    voice: VoiceCapability
 
 
 @router.get("/capabilities", response_model=CapabilitiesOut)
@@ -78,4 +84,5 @@ def capabilities(
             configured=jsearch.configured(settings),
             provider="jsearch" if jsearch.configured(settings) else None,
         ),
+        voice=VoiceCapability(configured=voice.configured(settings)),
     )
