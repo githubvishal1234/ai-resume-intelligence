@@ -98,7 +98,9 @@ product page.
   they change), and Edge tells which word she is at.
   Steady comes first: the clip keeps a speed for 0.4 seconds at least, never slower than 0.6, because
   following her voice more closely looked as if she was stuck. When a sentence is late she looks on in
-  the listening clip. In her own voice each sentence is a recording, whose real pauses are used (`lib/recorded.ts`).
+  the listening clip. In her own voice each sentence is a recording, whose real pauses are used (`lib/recorded.ts`), and is
+  played at one level with its consonants a little stronger (`clarify`), to be easy to follow on small
+  speakers.
 - **On dark panels:** on the Pro plan card and the Market Map's gap panel, primary buttons turn
   white and secondary ones outlined (child selectors in those components).
 
