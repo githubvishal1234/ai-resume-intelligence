@@ -46,6 +46,7 @@ from tests.test_jobs import JD
             "Ability to work with little supervision.",
             "When did you last have to work with little supervision? Tell me what you did.",
         ),
+        ("SQL", "Tell me about your experience with SQL. What is your best example?"),
         # Anything else is quoted, never bent into a sentence it doesn't fit.
         (
             "Bachelor's degree in Computer Science or a related field.",

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from app.skills.vocabulary import canonical
+
 # "... is preferred", "... (mandatory)": about the job post, not a part of the question.
 _ASIDE = re.compile(
     r"\s*[(,]?\s*(?:(?:is|are)\s+(?:an?\s+)?(?:\w+\s+)?)?"
@@ -68,11 +70,13 @@ def about_requirement(text: str, turn: int) -> str:
             )
         if m := _ABLE.match(line):
             return f"When did you last have to {_start_low(m[1])}? Tell me what you did."
-        if m := _KNOWS.match(line) or _GOOD_AT.match(line):
+        m = _KNOWS.match(line) or _GOOD_AT.match(line)
+        known = m[1] if m else canonical(line)  # or just the name of a skill: "SQL"
+        if known:
             return (
-                f"Tell me about your experience with {m[1]}. What is your best example?",
-                f"This job needs someone who knows {m[1]}. What have you done with it?",
-                f"How good are you with {m[1]}? Give me one example that shows it.",
+                f"Tell me about your experience with {known}. What is your best example?",
+                f"This job needs someone who knows {known}. What have you done with it?",
+                f"How good are you with {known}? Give me one example that shows it.",
             )[turn % 3]
     return f"The job asks for this: “{line}”. Where have you shown that in your work?"
 

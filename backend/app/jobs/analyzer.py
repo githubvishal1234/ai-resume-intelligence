@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.skills.vocabulary import category_of, find_skills, unglue
 
-ANALYZER_VERSION = "jd-rules-v1"
+ANALYZER_VERSION = "jd-rules-v2"  # v2: a short skill alone on a line ("SQL") counts
 Tier = Literal["required", "preferred", "nice_to_have"]
 ReqCategory = Literal[
     "skill", "experience", "education", "certification", "responsibility", "other"
@@ -312,10 +312,12 @@ def analyze_job(text: str, title: str = "", company: str = "") -> JobAnalysis:
     seen: set[str] = set()
     for section, item in collected:
         key = item.lower()
-        if key in seen or len(item) < 6:
+        if key in seen:
             continue
         seen.add(key)
         skills = find_skills(unglue(item))
+        if len(item) < 6 and not skills:
+            continue  # "Apply", "N/A": too short to ask for anything, unless it is a skill
         if _META_LINE.match(item) or (not skills and _INTRO_LINE.search(item)):
             continue
         if section == "responsibilities":

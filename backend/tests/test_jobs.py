@@ -120,7 +120,7 @@ def test_create_list_get_job(user_client: TestClient) -> None:
     assert job["company"] == "Acme Analytics"
     assert job["source"] == "paste"
     assert job["required_count"] >= 4
-    assert job["analysis"]["analyzer_version"] == "jd-rules-v1"
+    assert job["analysis"]["analyzer_version"] == "jd-rules-v2"
     listed = user_client.get(API).json()
     assert [j["id"] for j in listed] == [job["id"]]
     assert listed[0]["skill_count"] == len(job["analysis"]["skills"])
