@@ -57,12 +57,56 @@ export function tighten(samples: Float32Array, rate: number): { samples: Float32
   return { samples: Float32Array.from(out), phrases };
 }
 
+const LOUDNESS = 0.1; // of the parts with sound: the model makes one sentence twice as loud as the next
+
+/** How much louder or softer to play it, so that every sentence is about as loud as the others. */
+export function levelFor(samples: Float32Array, phrases: [number, number][], rate: number): number {
+  let sum = 0;
+  let count = 0;
+  for (const [from, to] of phrases) {
+    for (let i = Math.round((from / 1000) * rate); i < Math.min(samples.length, Math.round((to / 1000) * rate)); i++) {
+      sum += samples[i]! ** 2;
+      count++;
+    }
+  }
+  const rms = Math.sqrt(sum / (count || 1));
+  return rms ? Math.min(4, Math.max(0.5, LOUDNESS / rms)) : 1;
+}
+
+/**
+ * What her voice goes through on its way out, so that it is easy to follow on a laptop's or a
+ * phone's speakers: no rumble, a little more of the range that tells consonants apart, less of the
+ * sharp "s" the model adds, and the loudest moments held back. Measured against the clip that her
+ * voice was copied from.
+ */
+export function clarify(audio: BaseAudioContext): AudioNode {
+  const filter = (type: BiquadFilterType, frequency: number, gain = 0, q = 0.7) => {
+    const node = audio.createBiquadFilter();
+    node.type = type;
+    node.frequency.value = frequency;
+    node.gain.value = gain;
+    node.Q.value = q;
+    return node;
+  };
+  const hold = audio.createDynamicsCompressor();
+  hold.threshold.value = -12;
+  hold.knee.value = 6;
+  hold.ratio.value = 6;
+  hold.attack.value = 0.003;
+  hold.release.value = 0.15;
+  const nodes = [filter("highpass", 90), filter("peaking", 3_000, 2.5), filter("highshelf", 7_000, -5), hold];
+  nodes.forEach((node, i) => node.connect(nodes[i + 1] ?? audio.destination));
+  return nodes[0]!;
+}
+
 let context: AudioContext | null = null;
+let out: AudioNode | null = null;
 
 /** Null where the browser has no way to play them. Call it right after a click: only then may a page make sound. */
 export function player(): Player | null {
   if (typeof AudioContext === "undefined") return null;
   const audio = (context ??= new AudioContext());
+  const speaker = (out ??= clarify(audio));
   void audio.resume().catch(() => undefined);
   let source: AudioBufferSourceNode | null = null;
   let free = 0; // when the last one is over
@@ -74,6 +118,7 @@ export function player(): Player | null {
       if (end === undefined) throw new Error("silent");
       const buffer = audio.createBuffer(1, samples.length, whole.sampleRate);
       buffer.getChannelData(0).set(samples);
+      const level = levelFor(samples, phrases, whole.sampleRate);
       if (audio.state !== "running") await Promise.race([audio.resume(), new Promise((go) => setTimeout(go, 500))]);
       if (audio.state !== "running") throw new Error("not allowed to play");
       // It can say that it runs up to a second before it does, and her lips would be ahead of her voice.
@@ -85,7 +130,9 @@ export function player(): Player | null {
           const at = Math.max(audio.currentTime + 0.02, free && free + rest / 1000);
           source = audio.createBufferSource();
           source.buffer = buffer;
-          source.connect(audio.destination);
+          const volume = audio.createGain();
+          volume.gain.value = level;
+          source.connect(volume).connect(speaker);
           source.start(at);
           free = at + end / 1000;
           return (at - audio.currentTime + (audio.outputLatency || 0)) * 1000;

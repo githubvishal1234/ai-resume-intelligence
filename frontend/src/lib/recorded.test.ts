@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { phrasesIn, tighten } from "./recorded";
+import { levelFor, phrasesIn, tighten } from "./recorded";
 import { speak } from "./speech";
 
 const RATE = 1_000;
@@ -31,6 +31,17 @@ describe("tighten", () => {
   });
 });
 
+describe("levelFor", () => {
+  it("brings a quiet and a loud sentence to the same level, and silence to none", () => {
+    const quiet = recordingWith(100, 500, 300, 400).map((v) => v * 0.1);
+    const loud = recordingWith(100, 500, 300, 400).map((v) => v * 0.3);
+    const level = (samples: Float32Array) => levelFor(samples, phrasesIn(samples, RATE), RATE);
+    expect(level(quiet) * 0.05).toBeCloseTo(level(loud) * 0.15, 2);
+    expect(level(quiet.map((v) => v * 0.001))).toBe(4); // never turned up more than that: it would be noise
+    expect(levelFor(new Float32Array(100), [], RATE)).toBe(1);
+  });
+});
+
 describe("speak with recordings", () => {
   const played: number[] = [];
   const stop = vi.fn();
@@ -46,7 +57,11 @@ describe("speak with recordings", () => {
       resume = () => Promise.resolve();
       decodeAudioData = (sound: ArrayBuffer) => Promise.resolve({ sampleRate: RATE, getChannelData: () => new Float32Array(sound) });
       createBuffer = (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
-      createBufferSource = () => ({ connect: () => undefined, start: (at: number) => played.push(Math.round(at * 1000)), stop });
+      node = (): object => ({ connect: (to: unknown) => to, frequency: {}, gain: {}, Q: {}, threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} });
+      createGain = this.node;
+      createBiquadFilter = this.node;
+      createDynamicsCompressor = this.node;
+      createBufferSource = () => ({ connect: (to: unknown) => to, start: (at: number) => played.push(Math.round(at * 1000)), stop });
     });
     vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 Firefox/150.0" });
     vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(readonly text: string) {} });
