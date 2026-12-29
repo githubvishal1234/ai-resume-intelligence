@@ -4,6 +4,7 @@
  */
 
 import { aloud } from "./aloud";
+import { beatsOf, timeOf, type Beat } from "./phrases";
 
 type Voice = Pick<SpeechSynthesisVoice, "name" | "lang">;
 
@@ -104,7 +105,24 @@ export function loadVoices(): void {
   if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
 }
 
-export type Speech = { done: Promise<void>; stop: () => void };
+export type Speech = {
+  done: Promise<void>;
+  stop: () => void;
+  /** When she talks and when she rests in all of it. Empty until it is known who says it. */
+  beats: () => Beat[];
+  /**
+   * How far she will be in that so many milliseconds from now: not past where she has to be heard
+   * again first. Null before she is first heard, and when she is done.
+   */
+  in: (ahead: number) => number | null;
+};
+
+/** A voice says that it has started, and is first heard this much later (Chrome: 80 to 130 ms). */
+const FIRST_SOUND = 105;
+/** Edge's natural voices can take much longer, but tell when they get to a word: wait for it so long. */
+const FIRST_WORD = 800;
+/** How slow a voice is that tells no words, against her voice in Chrome: learned as it speaks. */
+let slow = 1;
 
 /**
  * Says the text, telling `onPiece` each part as it starts. When `silent`, or without a voice, it
@@ -118,6 +136,17 @@ export function speak(text: string, { silent = false, onPiece, onNoVoice }: {
   const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
   let stopped = false;
   let next = () => undefined as void;
+  // Her clock: what she says and when, the moment it was at zero, and how far she can be by now.
+  let script = "";
+  let beats: Beat[] = [];
+  let zero: number | null = null;
+  let until = 0;
+  let pace = 1;
+  /** She is at this letter, and will not get past that one before she is heard of again. */
+  const reached = (letter: number, end: number) => {
+    zero = performance.now() - timeOf(beats, letter, script.length) * pace;
+    until = timeOf(beats, end, script.length);
+  };
   /** Waits until `finish` is called, or for `ms`. False when what it waited for has failed. */
   const wait = (ms: number, begin?: (finish: (ok?: boolean) => void) => void) =>
     new Promise<boolean>((resolve) => {
@@ -132,12 +161,13 @@ export function speak(text: string, { silent = false, onPiece, onNoVoice }: {
       next = finish;
       begin?.(finish);
     });
-  /** Shows each part for as long as saying it would take. */
-  const show = async (parts: string[]) => {
-    for (const part of parts) {
+  /** Shows each part, from this one on, for as long as saying it would take. */
+  const show = async (parts: string[], starts: number[], from = 0, to = parts.length) => {
+    for (let i = from; i < to; i++) {
       if (stopped) return;
-      onPiece?.(part);
-      await wait(sayingTime(part));
+      onPiece?.(parts[i]!);
+      reached(starts[i]!, starts[i + 1] ?? script.length);
+      await wait(sayingTime(parts[i]!));
     }
   };
 
@@ -148,20 +178,24 @@ export function speak(text: string, { silent = false, onPiece, onNoVoice }: {
     if (voices.length) synth?.cancel();
     else if (!silent) onNoVoice?.();
     const parts = pieces(text);
-    if (!synth || !voices.length) return show(parts);
     // A voice of another language reads English, but not digits, which it says in its own.
-    const spoken = /^en/i.test(voice?.lang ?? "en") ? parts : parts.map(aloud);
+    const spoken = voice && /^en/i.test(voice.lang) ? parts : parts.map(aloud);
+    const letters = spoken.map((_, i) => [...spoken.slice(0, i), ""].join(" ").length); // where each starts
+    script = spoken.join(" ");
+    beats = beatsOf(script);
+    if (!synth || !voices.length) return show(parts, letters);
     const { pitch = 1, rate = 1 } = FITS.find(({ name }) => name.test(voice?.name ?? "")) ?? {};
     let first = 0;
     for (const breath of breaths(spoken, voice)) {
       if (stopped) return;
-      const subtitles = parts.slice(first, (first += breath.length));
-      const starts = breath.map((_, i) => breath.slice(0, i).join(" ").length);
-      let at = -1;
+      const begin = first;
+      const start = letters[begin]!;
+      const end = letters[(first += breath.length)] ?? script.length;
+      let at = begin - 1;
       const reach = (i: number) => {
         if (stopped || i <= at) return;
         at = i;
-        onPiece?.(subtitles[i]!);
+        onPiece?.(parts[i]!);
       };
       let timers: ReturnType<typeof setTimeout>[] = [];
       const drop = () => {
@@ -174,34 +208,50 @@ export function speak(text: string, { silent = false, onPiece, onNoVoice }: {
         words.lang = voice?.lang ?? "en-IN";
         words.pitch = pitch;
         words.rate = rate;
-        // Edge tells which word she is at, which keeps the subtitles in step. Chrome's voices don't,
-        // so until a word is heard of, they follow the usual speaking time.
+        // Edge tells which word she is at, which keeps the subtitles and the clip in step. Chrome's
+        // voices don't, so until a word is heard of, both follow the usual speaking time.
+        const chromes = /^google/i.test(voice?.name ?? "");
+        let began = 0;
         words.onstart = () => {
           drop();
-          timers = starts.slice(1).map((start, i) => setTimeout(() => reach(i + 1), start * 66));
+          began = performance.now();
+          pace = chromes ? 1 : slow;
+          const zeroAt = timeOf(beats, start, script.length);
+          for (let i = begin + 1; i < first; i++) timers.push(setTimeout(() => reach(i), FIRST_SOUND + (timeOf(beats, letters[i]!, script.length) - zeroAt) * pace));
+          timers.push(setTimeout(() => reached(start, end), isEdges(voice) ? FIRST_WORD : FIRST_SOUND));
         };
         words.onboundary = ({ charIndex }) => {
           drop();
-          reach(starts.findLastIndex((start) => start <= charIndex));
+          began = 0; // no need to guess its pace
+          pace = 1;
+          reached(start + charIndex, end);
+          reach(letters.findLastIndex((letter) => letter <= start + charIndex));
         };
         // Some browsers never say that they have finished, so nothing waits for that for ever.
         return wait(sayingTime(words.text) * 2 + 4_000, (finish) => {
-          words.onend = () => finish();
+          words.onend = () => {
+            const usual = timeOf(beats, end, script.length) - timeOf(beats, start, script.length);
+            if (began && !chromes) slow = Math.min(1.5, Math.max(0.7, (performance.now() - began) / usual));
+            finish();
+          };
           words.onerror = () => finish(false);
           synth.speak(words);
         });
       };
-      reach(0);
+      reach(begin);
       // An online voice fails now and then: once more, and after that its words can still be read.
       const said = (await say()) || stopped || (await say());
       drop();
-      if (!said) await show(subtitles.slice(at));
+      if (!said) await show(parts, letters, at, first);
     }
   };
   return {
-    done: run(),
+    done: run().finally(() => (zero = null)),
+    beats: () => beats,
+    in: (ahead) => (zero === null ? null : Math.min((performance.now() + ahead - zero) / pace, until)),
     stop: () => {
       stopped = true;
+      zero = null;
       if (!silent) synth?.cancel();
       next();
     },

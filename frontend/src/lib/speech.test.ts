@@ -170,6 +170,95 @@ describe("speak in Chrome or Edge", () => {
   });
 });
 
+describe("her clock", () => {
+  type Said = { text: string; onstart: () => void; onboundary: (e: { charIndex: number }) => void; onend: () => void };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(readonly text: string) {} });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** Starts to speak with the only voice of a browser, whose events the test sends. */
+  const start = async (name: string, lang: string, text: string) => {
+    const said: Said[] = [];
+    vi.stubGlobal("speechSynthesis", { getVoices: () => [voice(name, lang)], cancel: () => undefined, speak: (u: Said) => said.push(u) });
+    const speech = speak(text);
+    await vi.advanceTimersByTimeAsync(2_100); // Chrome and Edge are given time to add their voices
+    return { speech, said };
+  };
+
+  it("runs from her first sound in Chrome, until she is done or stopped", async () => {
+    const { speech, said } = await start("Google हिन्दी", "hi-IN", "Good. Now the next one.");
+    expect(speech.beats().map((beat) => beat.talks)).toEqual([true, false, true, false]);
+    expect(speech.in(0)).toBeNull();
+    said[0]!.onstart();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(speech.in(0)).toBeNull(); // she has not been heard yet
+    await vi.advanceTimersByTimeAsync(405);
+    expect(speech.in(0)).toBeCloseTo(400, -1);
+    expect(speech.in(300)).toBeCloseTo(700, -1);
+    expect(speech.in(60_000)).toBeCloseTo(speech.beats().at(-1)!.to); // no further than the end
+    said[0]!.onend();
+    await speech.done;
+    expect(speech.in(0)).toBeNull();
+  });
+
+  it("waits at the end of what she says in one go until the next is heard", async () => {
+    const one = "This sentence is rather long, because Chrome can say only so much of a text before it falls silent. ";
+    const { speech, said } = await start("Google हिन्दी", "hi-IN", `${one}${one}The end.`);
+    said[0]!.onstart();
+    await vi.advanceTimersByTimeAsync(20_000);
+    const waiting = speech.in(0)!;
+    expect(waiting).toBeLessThan(speech.beats().at(-1)!.to);
+    expect(speech.in(300)).toBe(waiting);
+    said[0]!.onend();
+    await vi.advanceTimersByTimeAsync(0);
+    said[1]!.onstart();
+    await vi.advanceTimersByTimeAsync(605);
+    expect(speech.in(0)).toBeCloseTo(waiting + 500, -1);
+    speech.stop();
+    expect(speech.in(0)).toBeNull();
+  });
+
+  it("goes by the words that Edge tells", async () => {
+    const { speech, said } = await start("Microsoft ಸಪ್ನಾ Online (Natural) - Kannada (India)", "kn-IN", "Good, now the next one.");
+    said[0]!.onstart();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(speech.in(0)).toBeNull(); // this voice can take a while before its first word
+    said[0]!.onboundary({ charIndex: 0 });
+    expect(speech.in(0)).toBe(0);
+    await vi.advanceTimersByTimeAsync(50);
+    said[0]!.onboundary({ charIndex: 6 });
+    expect(speech.in(0)).toBeCloseTo(speech.beats()[2]!.from); // at "now"
+    speech.stop();
+  });
+
+  it("runs along with the subtitles when her voice is off", async () => {
+    const speech = speak("One. Two.", { silent: true });
+    await vi.advanceTimersByTimeAsync(700);
+    expect(speech.in(0)).toBe(speech.beats()[2]!.from); // waits for the next subtitle
+    await vi.advanceTimersByTimeAsync(2_000);
+    await speech.done;
+    expect(speech.in(0)).toBeNull();
+  });
+
+  // Last: what it learns stays for the voices after it.
+  it("learns the pace of a voice that tells no words", async () => {
+    const text = "Tell me what you did there.";
+    const first = await start("English India", "en-IN", text);
+    const usual = first.speech.beats().at(-1)!.to;
+    first.said[0]!.onstart();
+    await vi.advanceTimersByTimeAsync(usual * 1.25);
+    first.said[0]!.onend();
+    await first.speech.done;
+    const second = await start("English India", "en-IN", text);
+    second.said[0]!.onstart();
+    await vi.advanceTimersByTimeAsync(105 + 1_000);
+    expect(second.speech.in(0)).toBeCloseTo(800, -1);
+    second.speech.stop();
+  });
+});
+
 describe("listen", () => {
   type Ear = { onresult: (e: unknown) => void; onend: () => void; onerror: (e: { error: string }) => void };
   let ears: (Ear & { start: ReturnType<typeof vi.fn>; abort: ReturnType<typeof vi.fn> })[];
