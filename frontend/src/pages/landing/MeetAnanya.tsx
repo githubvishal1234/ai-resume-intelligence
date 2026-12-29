@@ -1,6 +1,8 @@
 import { Lightbulb, Square, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ProofText } from "@/components/brand/Proof";
+import { FilmLayer } from "@/components/interview/FilmLayer";
+import { filmOf, playFilm } from "@/components/interview/films";
 import { Interviewer, INTERVIEWER } from "@/components/interview/Interviewer";
 import { ButtonLink } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
@@ -18,6 +20,8 @@ export function MeetAnanya({ start }: { start: string }) {
   const [trouble, setTrouble] = useState("");
   const speech = useRef<Speech | null>(null);
   const turn = useRef(0);
+  const film = useRef<HTMLVideoElement>(null);
+  const [filmed, setFilmed] = useState(false); // her film is what shows
   const s = SAMPLES[at]!;
 
   useEffect(
@@ -31,6 +35,7 @@ export function MeetAnanya({ start }: { start: string }) {
   const say = async (text: string) => {
     const mine = ++turn.current;
     speech.current?.stop();
+    setFilmed(false);
     setMet(true);
     setTalks(true);
     setTrouble("");
@@ -42,19 +47,26 @@ export function MeetAnanya({ start }: { start: string }) {
       setTrouble("Her voice did not load. Check your connection, then open this page again.");
       return;
     }
-    speech.current = voice.speak(text, {
+    const onPiece = (piece: string) => void (turn.current === mine && setLine(piece));
+    const found = filmOf(text);
+    const shown = found && film.current ? await playFilm(film.current, found, voice.sentences(text), { onPiece }) : null;
+    if (turn.current !== mine) return shown?.stop();
+    setFilmed(shown !== null);
+    speech.current = shown ?? voice.speak(text, {
       recordings: recordingOf,
-      onPiece: (piece) => turn.current === mine && setLine(piece),
+      onPiece,
       onNoVoice: () => setTrouble("This browser has no voice for her, so read her words on the picture."),
     });
     await speech.current.done;
     if (turn.current !== mine) return;
+    setFilmed(false);
     setTalks(false);
     setLine("");
   };
   const hush = () => {
     turn.current++;
     speech.current?.stop();
+    setFilmed(false);
     setTalks(false);
     setLine("");
   };
@@ -74,10 +86,11 @@ export function MeetAnanya({ start }: { start: string }) {
         <div>
           <div className="relative overflow-hidden rounded-panel">
             {met ? (
-              <Interviewer talks={talks} speech={speech} />
+              <Interviewer talks={talks && !filmed} speech={speech} />
             ) : (
               <img src={INTERVIEWER.portrait} alt={`${HER}, the AI interviewer`} width={1280} height={720} loading="lazy" className="aspect-video w-full object-cover object-[50%_20%]" />
             )}
+            <FilmLayer film={film} shows={filmed} />
             <p className="absolute left-3 top-3 rounded-full bg-ink-deep/75 px-3 py-1 text-label-sm font-semibold text-on-ink">{HER}, AI {INTERVIEWER.role}</p>
             {/* Read out only when she has no voice, so nobody hears the words twice. */}
             <p aria-live={trouble ? "polite" : "off"} className={cn("absolute inset-x-3 bottom-3 mx-auto w-fit max-w-full rounded-control bg-ink-deep/80 px-4 py-2 text-center text-body-lg text-on-ink", !line && "sr-only")}>{line}</p>

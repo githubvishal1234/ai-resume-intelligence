@@ -2,6 +2,8 @@ import { ChevronRight, Lightbulb, Mic, MicOff, RotateCcw, Send, SkipForward, Vol
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { ProofIcon } from "@/components/brand/Proof";
+import { FilmLayer } from "@/components/interview/FilmLayer";
+import { filmOf, playFilm } from "@/components/interview/films";
 import { Interviewer, INTERVIEWER } from "@/components/interview/Interviewer";
 import { AiDataNote } from "@/components/system/AiDataNote";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
@@ -35,7 +37,7 @@ export function LiveInterviewPage() {
   if (!session.data.questions.length) return <ErrorState error={new Error("This session has no questions.")} />;
   if (session.data.status === "completed" && !open) return <Navigate to={`/interview/sessions/${sessionId}`} replace />;
   const firstName = me.data?.user.display_name.trim().split(/\s+/)[0] ?? "";
-  return <Room session={session.data} firstName={firstName} ai={caps.data?.ai.configured === true} ownVoice={caps.data?.voice.configured === true} onBegin={() => setOpen(true)} />;
+  return <Room session={session.data} firstName={firstName} ai={caps.data?.ai.configured === true} ownVoice={caps.data?.voice.configured === true} films={caps.data?.voice.own === true} onBegin={() => setOpen(true)} />;
 }
 
 type Phase = "ready" | "answering" | "thinking" | "reviewed" | "finished";
@@ -57,7 +59,7 @@ function reaction(f: Feedback, turn: number): string {
   ].filter(Boolean).join(" ");
 }
 
-function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: PracticeSession; firstName: string; ai: boolean; ownVoice: boolean; onBegin: () => void }) {
+function Room({ session: s, firstName, ai, ownVoice, films, onBegin }: { session: PracticeSession; firstName: string; ai: boolean; ownVoice: boolean; films: boolean; onBegin: () => void }) {
   const isAnswered = (id: string) => s.answers.some((a) => a.question_id === id && a.answer);
   const [again] = useState(() => s.questions.every((q) => isAnswered(q.id))); // nothing left to ask, so she asks them all
   const [index, setIndex] = useState(() => Math.max(0, s.questions.findIndex((q) => !isAnswered(q.id))));
@@ -91,6 +93,9 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
   const now = useRef({ turn: 0, text: "", hearing: "", silent: false, mic: withVoice, saving: null as Promise<unknown> | null });
   const pacing = useRef({ from: 0, to: 0, ms: 0, words: 0 });
   const speech = useRef<Speech | null>(null);
+  const film = useRef<HTMLVideoElement>(null);
+  const saying = useRef(0); // goes up whenever she starts or stops
+  const [filmed, setFilmed] = useState(false); // one of her films is what shows
   const stopEar = useRef<(() => void) | null>(null);
   // Her own voice, from our server. When a sentence doesn't come, the browser says the rest of that
   // line and the next line is hers again. After two failures in a row the browser keeps on: better
@@ -141,9 +146,11 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
   };
   const hush = useCallback(() => {
     const talking = speech.current;
+    saying.current++;
     speech.current = null;
     talking?.stop();
     setTalks(false);
+    setFilmed(false);
   }, []);
   const closeEar = useCallback(() => {
     stopEar.current?.();
@@ -199,11 +206,21 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
     });
   };
 
-  /** Says it, with the microphone off so that she doesn't hear herself, then listens if asked to. */
+  /** Her film of a line, where there is one: it has her own voice, so only while the rest has it too. */
+  const filmFor = (line_: string) => (films && own.current.works ? filmOf(line_) : null);
+  /** Says it, with the microphone off so that she doesn't hear herself, then listens if asked to. False when cut short. */
   const say = async (line_: string, thenListen = false) => {
     pauseListening();
     hush();
-    const mine = speak(line_, {
+    const turn = saying.current;
+    const found = filmFor(line_);
+    const shown = found && film.current ? await playFilm(film.current, found, sentences(line_), { silent: now.current.silent, onPiece: setLine }) : null;
+    if (saying.current !== turn) {
+      shown?.stop();
+      return false;
+    }
+    setFilmed(shown !== null);
+    const mine = shown ?? speak(line_, {
       recordings: own.current.works ? recording : undefined,
       silent: now.current.silent,
       onPiece: setLine,
@@ -215,10 +232,12 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
     speech.current = mine;
     setTalks(true);
     await mine.done;
-    if (speech.current !== mine) return; // something else has taken over
+    if (speech.current !== mine) return false; // something else has taken over
     speech.current = null;
     setTalks(false);
+    setFilmed(false);
     if (thenListen && now.current.mic) startListening();
+    return true;
   };
 
   /** Clears the desk for a new answer. */
@@ -238,7 +257,9 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
     setFollowUp("");
     setIndex(to);
     setPhase("answering");
-    void say(`${before}${s.questions[to]!.text}`, true);
+    const { text: ask } = s.questions[to]!;
+    if (before && filmFor(ask)) void say(before).then((said) => said && say(ask, true));
+    else void say(`${before}${ask}`, true);
   };
   const count = s.questions.filter((q) => again || !isAnswered(q.id)).length;
   const greeting =
@@ -409,7 +430,8 @@ function Room({ session: s, firstName, ai, ownVoice, onBegin }: { session: Pract
       />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
         <section aria-label={`Video call with ${HER}`} className="interview-call relative isolate z-[5] overflow-hidden rounded-panel bg-ink-deep ring-1 ring-hairline">
-          <Interviewer talks={talks} speech={speech} />
+          <Interviewer talks={talks && !filmed} speech={speech} />
+          <FilmLayer film={film} shows={filmed} />
           <div className="absolute left-3 top-3 flex items-center gap-2">
             <span className="rounded-full bg-ink-deep/75 px-3 py-1 text-label-sm font-semibold text-on-ink">{HER} · AI {INTERVIEWER.role}</span>
             {status ? (

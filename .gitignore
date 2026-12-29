@@ -22,3 +22,7 @@ frontend/test-results/
 # Deployment secrets (deploy/.env, deploy/.env.db); the *.example files are tracked
 .env.*
 !.env*.example
+
+# Films of Ananya with lips that match (the app works without them). Not to be published before the owner
+# has decided on the licences of the models which made them (documents/ananya-lip-sync-tool/ditto/README.txt).
+frontend/src/assets/interviewer/films/

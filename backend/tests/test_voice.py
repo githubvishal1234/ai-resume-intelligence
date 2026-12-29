@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from app.auth.deps import get_auth
 from app.core.config import Settings, get_settings
@@ -29,10 +30,11 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Any]]:
 
     def fake_urlopen(request: Any, timeout: float) -> io.BytesIO:
         seen.append((request.full_url, json.loads(request.data)))
-        return io.BytesIO(WAV)
+        return io.BytesIO(b"ID3 mp3" if "elevenlabs" in request.full_url else WAV)
 
     monkeypatch.setattr(voice.urllib.request, "urlopen", fake_urlopen)
     voice._say.cache_clear()
+    voice._elevenlabs.cache_clear()
     _speech_limiter.reset()
     yield seen
     voice._say.cache_clear()
@@ -61,7 +63,10 @@ def test_she_says_a_sentence_and_remembers_it(sent: list[Any]) -> None:
     assert len(sent) == 1  # the second time from memory
     assert sent[0][0] == "http://voice:9931/tts"
     assert sent[0][1]["input"] == "Good luck!" and sent[0][1]["voice"] == "Ananya"
-    assert client.get("/api/v1/system/capabilities").json()["voice"] == {"configured": True}
+    assert client.get("/api/v1/system/capabilities").json()["voice"] == {
+        "configured": True,
+        "own": True,
+    }
 
 
 def test_without_a_speech_server_the_browser_takes_over(sent: list[Any]) -> None:
@@ -69,7 +74,10 @@ def test_without_a_speech_server_the_browser_takes_over(sent: list[Any]) -> None
     response = client.post(URL, json={"text": "Good luck!"})
     assert (response.status_code, response.json()["code"]) == (503, "VOICE_UNAVAILABLE")
     assert sent == []
-    assert client.get("/api/v1/system/capabilities").json()["voice"] == {"configured": False}
+    assert client.get("/api/v1/system/capabilities").json()["voice"] == {
+        "configured": False,
+        "own": False,
+    }
 
 
 def test_a_failure_or_a_wait_is_a_503_and_is_not_remembered(
@@ -98,3 +106,21 @@ def test_only_for_signed_in_people_and_within_reason(sent: list[Any]) -> None:
     codes = [client.post(URL, json={"text": "Hi."}).status_code for _ in range(151)]
     assert set(codes[:150]) == {200} and codes[150] == 429
     assert _client(_on(), signed_in=False).post(URL, json={"text": "Hi."}).status_code == 401
+
+
+def test_an_elevenlabs_voice_is_used_when_there_is_a_key(
+    sent: list[Any], caplog: pytest.LogCaptureFixture
+) -> None:
+    settings = _on().model_copy(update={"elevenlabs_api_key": SecretStr("secret-key")})
+    client = _client(settings)
+    for _ in range(2):
+        response = client.post(URL, json={"text": "Good luck!"})
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "audio/mpeg"
+    assert len(sent) == 1  # paid for once
+    url, body = sent[0]
+    assert url.startswith("https://api.elevenlabs.io/v1/text-to-speech/BpHR2xqius01V38lkvV9?")
+    assert body == {"text": "Good luck!", "model_id": "eleven_flash_v2_5"}
+    known = client.get("/api/v1/system/capabilities").json()["voice"]
+    assert known == {"configured": True, "own": False}
+    assert "secret-key" not in caplog.text

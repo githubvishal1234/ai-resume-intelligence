@@ -35,6 +35,7 @@ def _provider() -> openai.GroqProvider:
     settings = SimpleNamespace(
         llm_api_key=SecretStr("key"),
         llm_model="model",
+        llm_fallback_model="second",
         llm_base_url=None,
         llm_timeout_seconds=1,
         llm_max_retries=2,
@@ -80,3 +81,13 @@ def test_other_rejections_are_not_retried(monkeypatch: pytest.MonkeyPatch) -> No
     with pytest.raises(AiProviderFailed):
         _provider().generate_structured(_Answer, [LLMMessage(role="user", content="hi")])
     assert len(calls) == 1
+
+
+def test_the_second_model_takes_over_when_the_first_is_at_its_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    full = urllib.error.HTTPError("url", 429, "Too Many", Message(), io.BytesIO(b"{}"))
+    calls = _answers(monkeypatch, full, _Reply())
+    question = [LLMMessage(role="user", content="hi")]
+    assert _provider().generate_structured(_Answer, question).parsed.text == "ok"
+    assert [json.loads(c.data)["model"] for c in calls] == ["model", "second"]

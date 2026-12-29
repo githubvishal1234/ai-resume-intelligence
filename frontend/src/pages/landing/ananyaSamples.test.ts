@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { expect, it } from "vitest";
 import { sentences } from "@/lib/speech";
-import { fileOf, helpOf, SAMPLES } from "./ananyaSamples";
+import { fileOf } from "@/components/interview/films";
+import { helpOf, SAMPLES } from "./ananyaSamples";
 
 it("has a recording of everything she says on the home page", () => {
   const said = SAMPLES.flatMap((s) => [...sentences(s.ask), ...sentences(helpOf(s))]);

@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # --- AI provider (D-03: openai or groq). Empty LLM_PROVIDER => "not configured" ---
     llm_provider: str | None = None
     llm_model: str | None = None
+    # Asked when the first model is at its limit. Groq counts its free requests a day per model, so
+    # a second one doubles them.
+    llm_fallback_model: str | None = None
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
     llm_timeout_seconds: float = Field(default=60, gt=0, le=600)
@@ -95,6 +98,10 @@ class Settings(BaseSettings):
     # --- Ananya's own voice (voice/README.md). The address of our speech server; empty => the
     # browser speaks for her. Her words can hold personal details: keep it on a private network. ---
     voice_url: str | None = None
+    # Or an ElevenLabs voice (paid: their free plan allows neither library voices over the API nor
+    # business use). With a key it is used instead, and her words go to that company.
+    elevenlabs_api_key: SecretStr | None = None
+    elevenlabs_voice_id: str = Field(default="BpHR2xqius01V38lkvV9", pattern=r"^[A-Za-z0-9]{8,64}$")
 
     storage_backend: str = "local"
     storage_local_root: str = "./var/storage"
@@ -122,6 +129,7 @@ class Settings(BaseSettings):
     @field_validator(
         "llm_provider",
         "llm_model",
+        "llm_fallback_model",
         "llm_base_url",
         "llm_api_key",
         "llm_reasoning_effort",
@@ -142,6 +150,7 @@ class Settings(BaseSettings):
         "razorpay_plan_yearly",
         "jsearch_api_key",
         "voice_url",
+        "elevenlabs_api_key",
         mode="before",
     )
     @classmethod

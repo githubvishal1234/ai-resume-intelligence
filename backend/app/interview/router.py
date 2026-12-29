@@ -226,7 +226,14 @@ def complete_practice(session_id: uuid.UUID, service: Service) -> PracticeSessio
 @router.post(
     "/speech",
     response_class=Response,
-    responses={200: {"content": {"audio/wav": {"schema": {"type": "string", "format": "binary"}}}}},
+    responses={
+        200: {
+            "content": {
+                kind: {"schema": {"type": "string", "format": "binary"}}
+                for kind in ("audio/wav", "audio/mpeg")
+            }
+        }
+    },
 )
 def speech(
     body: SpeechIn, auth: CurrentAuth, settings: Annotated[Settings, Depends(get_settings)]
@@ -234,4 +241,5 @@ def speech(
     """One sentence in Ananya's voice. 503 when it isn't set up or is busy."""
     _speech_limiter.check(str(auth.actor.user_id))
     sound = voice.say(body.text, settings)
-    return Response(sound, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+    kind = "audio/wav" if sound[:4] == b"RIFF" else "audio/mpeg"
+    return Response(sound, media_type=kind, headers={"Cache-Control": "no-store"})
