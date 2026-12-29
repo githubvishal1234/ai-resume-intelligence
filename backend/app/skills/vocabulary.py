@@ -275,6 +275,7 @@ _VOCAB: dict[str, tuple[str, tuple[str, ...]]] = {
     "SEO": ("concept", ()),
     "Salesforce": ("tool", ()),
     "SAP": ("tool", ()),
+    "Tally": ("tool", ("tally prime", "tallyprime", "tally erp", "tally.erp")),
 }
 
 
@@ -313,6 +314,7 @@ _AMBIGUOUS_IN_PROSE = {
     "C",
     "R",
     "Go",
+    "Tally",  # "keep a tally of"
     "Swift",
     "Spring",
     "Express",
@@ -354,6 +356,8 @@ def find_skills(text: str, *, prose: bool = True) -> list[str]:
 
 
 def _cased_hit(text: str, definition: SkillDef) -> bool:
+    if text.strip(" .,;") == definition.name:
+        return True  # nothing else on the line: it isn't prose
     if definition.name in {"C", "R"}:
         # Only "C" / "R" followed by a list separator or "programming"/"language".
         return bool(

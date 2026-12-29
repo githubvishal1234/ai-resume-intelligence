@@ -109,7 +109,7 @@ def test_rules_reanalysis_undoes_the_ai_analysis(user_client: TestClient, fake_a
     job = create(user_client).json()
     user_client.post(f"{API}/{job['id']}/ai-analyze")
     back = user_client.post(f"{API}/{job['id']}/reanalyze").json()["analysis"]
-    assert back["analyzer_version"] == "jd-rules-v1" and back["ai_provider"] is None
+    assert back["analyzer_version"] == "jd-rules-v2" and back["ai_provider"] is None
     assert back["requirements"] == job["analysis"]["requirements"]
 
 

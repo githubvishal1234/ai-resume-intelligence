@@ -3778,7 +3778,7 @@ export interface components {
         JobAnalysis: {
             /**
              * Analyzer Version
-             * @default jd-rules-v1
+             * @default jd-rules-v2
              */
             analyzer_version: string;
             /** Requirements */
