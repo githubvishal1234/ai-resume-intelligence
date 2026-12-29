@@ -6,6 +6,8 @@ import { SAMPLE_RESUME } from "@/lib/resumeHelpers";
 import { mockApi, NOT_AUTHED, renderApp, SESSION } from "@/test/utils";
 
 const { said, stop } = vi.hoisted(() => ({ said: [] as string[], stop: vi.fn() }));
+const { filmOf } = vi.hoisted(() => ({ filmOf: vi.fn((): { url: string; starts: number[] } | null => null) })); // this PC may have films, GitHub has none
+vi.mock("@/components/interview/films", async (original) => ({ ...(await original<typeof import("@/components/interview/films")>()), filmOf }));
 vi.mock("@/lib/speech", async (original) => ({
   ...(await original<typeof import("@/lib/speech")>()),
   speak: (text: string) => {
@@ -64,6 +66,34 @@ describe("Landing page", () => {
     expect(router.state.location.pathname).toBe("/welcome");
     unmount();
     expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("plays her film where there is one, and her voice alone where it doesn't play", async () => {
+    mockApi([{ path: "/auth/me", ...NOT_AUTHED }]);
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
+    filmOf.mockReturnValue({ url: "/film.mp4", starts: [0.1, 3] });
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue();
+    said.length = 0;
+    const { container, unmount } = renderApp("/welcome");
+    await userEvent.click(await screen.findByRole("button", { name: "Hear her ask" }));
+    const film = await waitFor(() => container.querySelector<HTMLVideoElement>('video[src="/film.mp4"]')!);
+    await waitFor(() => expect(film).toHaveClass("opacity-100"));
+    expect(said).toEqual([]);
+    film.dispatchEvent(new Event("ended"));
+    await waitFor(() => expect(film).toHaveClass("opacity-0"));
+    expect(screen.getByRole("button", { name: "Hear her ask" })).toBeInTheDocument();
+
+    play.mockRejectedValue(new Error("not supported"));
+    await userEvent.click(screen.getByRole("button", { name: "Hear her ask" }));
+    await waitFor(() => expect(said).toEqual(["Tell me about something you built that had to stay up."]));
+    pause.mockClear();
+    unmount();
+    expect(pause.mock.contexts).toContain(film);
+    filmOf.mockReturnValue(null);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("says who makes it, and what it does with people's data", async () => {

@@ -48,6 +48,7 @@ class JobSearchCapability(BaseModel):
 
 class VoiceCapability(BaseModel):
     configured: bool
+    own: bool  # the voice made for her: her films have it too
 
 
 class CapabilitiesOut(BaseModel):
@@ -84,5 +85,5 @@ def capabilities(
             configured=jsearch.configured(settings),
             provider="jsearch" if jsearch.configured(settings) else None,
         ),
-        voice=VoiceCapability(configured=voice.configured(settings)),
+        voice=VoiceCapability(configured=voice.configured(settings), own=voice.own(settings)),
     )

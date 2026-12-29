@@ -12,6 +12,8 @@ const { said, given, mic, voice } = vi.hoisted(() => ({
   mic: { words: null as ((w: string) => void) | null, hearing: null as ((w: string) => void) | null },
   voice: { done: Promise.resolve() },
 }));
+const { filmOf } = vi.hoisted(() => ({ filmOf: vi.fn((_: string): { url: string; starts: number[] } | null => null) })); // this PC may have films, GitHub has none
+vi.mock("@/components/interview/films", async (original) => ({ ...(await original<typeof import("@/components/interview/films")>()), filmOf }));
 vi.mock("@/lib/speech", async (original) => ({
   ...(await original<typeof import("@/lib/speech")>()),
   canListen: () => true,
@@ -278,7 +280,7 @@ describe("What she says about an answer", () => {
 describe("Ananya's own voice", () => {
   it("is fetched ahead, survives one failure, and is given up after two in a row", async () => {
     const speech = vi.spyOn(interviewService, "speech").mockResolvedValue(new ArrayBuffer(8));
-    mockApi([{ path: "/auth/me", body: SESSION }, { path: "/system/capabilities", body: { ...CAPS, voice: { configured: true } } }, { path: url, body: ROOM }]);
+    mockApi([{ path: "/auth/me", body: SESSION }, { path: "/system/capabilities", body: { ...CAPS, voice: { configured: true, own: true } } }, { path: url, body: ROOM }]);
     renderApp(`${url}/live`);
     const start = await screen.findByRole("button", { name: "Start interview" });
     await waitFor(() => expect(speech.mock.calls).toEqual([["Hello Ada, I'm Ananya."], ["We'll go through two questions for the Engineer role."]]));
@@ -293,6 +295,31 @@ describe("Ananya's own voice", () => {
     await expect(given.at(-1)!("Next.")).rejects.toThrow();
     await userEvent.click(screen.getByRole("button", { name: "Repeat" }));
     expect(given.at(-1)).toBeUndefined();
+    speech.mockRestore();
+  });
+
+  it("gives way to her film of a question, where there is one, after the greeting", async () => {
+    filmOf.mockImplementation((text) => (text === Q2.text ? { url: "/film.mp4", starts: [0] } : null));
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const only = { ...ROOM, questions: [Q2], question_count: 1 };
+    const speech = vi.spyOn(interviewService, "speech").mockResolvedValue(new ArrayBuffer(8));
+    const room = (own: boolean) => mockApi([{ path: "/auth/me", body: SESSION }, { path: "/system/capabilities", body: { ...CAPS, voice: { configured: true, own } } }, { path: url, body: only }]);
+    room(true);
+    const { container, unmount } = renderApp(`${url}/live`);
+    await userEvent.click(await screen.findByRole("button", { name: "Start interview" }));
+    const film = await waitFor(() => container.querySelector<HTMLVideoElement>('video[src="/film.mp4"]')!);
+    await waitFor(() => expect(film).toHaveClass("opacity-100"));
+    expect(said.at(-1)).toMatch(/^Hello Ada.*Let's start\. ?$/); // the question itself is the film's
+    act(() => void film.dispatchEvent(new Event("ended")));
+    await waitFor(() => expect(film).toHaveClass("opacity-0"));
+    unmount();
+
+    room(false); // she speaks with another voice: a film would change it for one line
+    renderApp(`${url}/live`);
+    await userEvent.click(await screen.findByRole("button", { name: "Start interview" }));
+    await waitFor(() => expect(said.at(-1)).toContain(Q2.text));
+    filmOf.mockReset().mockReturnValue(null);
+    play.mockRestore();
     speech.mockRestore();
   });
 

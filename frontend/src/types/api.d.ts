@@ -5739,6 +5739,8 @@ export interface components {
         VoiceCapability: {
             /** Configured */
             configured: boolean;
+            /** Own */
+            own: boolean;
         };
     };
     responses: never;
@@ -9986,6 +9988,7 @@ export interface operations {
                 };
                 content: {
                     "audio/wav": string;
+                    "audio/mpeg": string;
                 };
             };
             /** @description Validation Error */

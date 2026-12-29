@@ -155,7 +155,8 @@
   so the sound of an answer goes there, and so does what she says, which can include facts from the
   resume. The start screen says so. With `VOICE_URL` set, our own speech server says her words
   instead: they are not logged or stored (the last 100 sentences stay in memory), the endpoint is for
-  signed-in people and limited per person, and the browser only takes over when that server fails. Our server only ever gets the text of an answer, and what is
+  signed-in people and limited per person, and the browser only takes over when that server fails. With
+  `ELEVENLABS_API_KEY` set her words go to ElevenLabs, which keeps its own history of them. Our server only ever gets the text of an answer, and what is
   asked of Ananya is not stored. If a `Permissions-Policy` header is ever added, it must allow
   `microphone=(self)`.
 - **Still open, by decision:** the in-process rate limiter (single-process limit), the

@@ -88,6 +88,7 @@ class OpenAIProvider(LLMProvider):
         if settings.llm_api_key is None or not settings.llm_model:
             raise AiProviderNotConfigured()
         self._model = settings.llm_model
+        self._fallback = settings.llm_fallback_model
         self._key = settings.llm_api_key.get_secret_value()
         base = settings.llm_base_url or self.default_base_url
         self._url = base.rstrip("/") + "/chat/completions"
@@ -166,8 +167,8 @@ class OpenAIProvider(LLMProvider):
         )
 
     def _post(self, body: dict[str, Any]) -> dict[str, Any]:
-        payload = json.dumps(body).encode()
         for attempt in range(self._retries + 1):
+            payload = json.dumps(body).encode()
             request = urllib.request.Request(  # noqa: S310 - URL comes from server config
                 self._url,
                 data=payload,
@@ -200,6 +201,9 @@ class OpenAIProvider(LLMProvider):
                 if exc.code not in _RETRY_STATUSES and code not in _RETRY_CODES:
                     raise AiProviderFailed() from None
                 retry_in = _retry_after(exc.headers, attempt)
+                if exc.code == 429 and self._fallback and body["model"] != self._fallback:
+                    body = {**body, "model": self._fallback}
+                    retry_in = 0  # it has a limit of its own
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 logger.warning(
                     "llm_transport_error", extra={"error": type(exc).__name__, "attempt": attempt}

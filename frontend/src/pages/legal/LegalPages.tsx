@@ -7,7 +7,7 @@ import { PAGE } from "@/constants/pages";
 import { useSession } from "@/hooks/useSession";
 
 /** Change it whenever the words below change. */
-const UPDATED = "27 December 2026";
+const UPDATED = "29 December 2026";
 const link = "font-medium text-primary underline underline-offset-4";
 
 function LegalPage({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
@@ -83,7 +83,7 @@ export function PrivacyPage() {
         <List>
           <li><strong>AI.</strong> When AI is switched on for the site, the text it needs goes to our AI provider: your resume with your name and city, the job post, and the answers you practise. When you ask the assistant something, it also gets your question and a list of your saved jobs and applications. If AI reads a resume you upload or paste, that includes any contact details in it. Some of this happens by itself, for example when you tailor a resume, change the wording of a suggestion or answer {INTERVIEWER_NAME} in an interview. You cannot switch AI off for your account only. The provider is named in Settings.</li>
           <li><strong>Job search.</strong> As soon as you open {PAGE.findJobs}, it sends a job title or a few skills, a place and your filters to a job search service. They come from your resume, or from the job you tailored it for, unless you type others. Your name and resume are not sent.</li>
-          <li><strong>Speech.</strong> In an interview, {INTERVIEWER_NAME}'s words, which can include your first name and facts from your resume, are turned into speech by our own server or by your browser. If you answer by voice, your browser turns your voice into text. Most browsers use their maker's online service for this, such as Google's or Microsoft's. We only get the text, never a recording. You can type your answers, and turn her voice off once the interview has started, or choose “Write answers instead”, which uses no speech.</li>
+          <li><strong>Speech.</strong> In an interview, {INTERVIEWER_NAME}'s words, which can include your first name and facts from your resume, are turned into speech by our own server, by your browser, or by the voice company ElevenLabs if the site uses one of its voices. If you answer by voice, your browser turns your voice into text. Most browsers use their maker's online service for this, such as Google's or Microsoft's. We only get the text, never a recording. You can type your answers, and turn her voice off once the interview has started, or choose “Write answers instead”, which uses no speech.</li>
           <li><strong>Other job sites.</strong> The buttons for LinkedIn, Naukri and others open those sites with your search words, only when you click them.</li>
           <li><strong>Email and payments.</strong> Emails, such as a password reset, go through an email service. When Pro opens, Razorpay will take the payments: it gets your name and email address, and we never see your card or UPI details.</li>
         </List>

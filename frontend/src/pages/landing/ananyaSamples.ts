@@ -1,3 +1,5 @@
+import { fileOf } from "@/components/interview/films";
+
 export type Sample = { short: string; ask: string; help: string; proven?: string; worked: string; improve: string; next: string };
 
 // Written for this page, in the way she really replies (backend/app/interview/coach.py).
@@ -32,9 +34,6 @@ export const SAMPLES: Sample[] = [
 export const helpOf = ({ help, proven }: Sample) => `${help}${proven ? ` For example: ${proven}` : ""}`;
 
 const FILES = import.meta.glob<string>("../../assets/interviewer/lines/*.mp3", { query: "?no-inline", import: "default", eager: true });
-
-/** The file a sentence is recorded in: voice/record.py names them the same way. */
-export const fileOf = (sentence: string) => sentence.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 
 /** A sentence of this page in her own voice. They never change, so they are kept with the page. */
 export async function recordingOf(sentence: string): Promise<ArrayBuffer> {
