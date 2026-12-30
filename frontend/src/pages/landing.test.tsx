@@ -12,7 +12,7 @@ vi.mock("@/lib/speech", async (original) => ({
   ...(await original<typeof import("@/lib/speech")>()),
   speak: (text: string) => {
     said.push(text);
-    return { done: new Promise(() => undefined), stop };
+    return { done: new Promise(() => undefined), stop, said: () => 0 };
   },
 }));
 

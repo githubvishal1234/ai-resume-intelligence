@@ -5,6 +5,7 @@ import { ProofIcon } from "@/components/brand/Proof";
 import { FilmLayer } from "@/components/interview/FilmLayer";
 import { filmOf, playFilm } from "@/components/interview/films";
 import { Interviewer, INTERVIEWER } from "@/components/interview/Interviewer";
+import { Words } from "@/components/interview/Words";
 import { AiDataNote } from "@/components/system/AiDataNote";
 import { ApiErrorText } from "@/components/ui/ApiErrorText";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -17,7 +18,9 @@ import { useCapabilities } from "@/hooks/useCapabilities";
 import { useAskInterviewer, useCompletePractice, useEvaluateAnswer, usePracticeSession, useSaveAnswer } from "@/hooks/useInterview";
 import { useSession } from "@/hooks/useSession";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
-import { canListen, command, listen, loadVoices, sentences, speak, type ListenProblem, type Speech } from "@/lib/speech";
+import { cn } from "@/lib/cn";
+import { canListen, command, listen, loadVoices, pieces, sentences, speak, type ListenProblem, type Speech } from "@/lib/speech";
+import { countWords } from "@/lib/words";
 import { PageHeader } from "@/pages/resumes/common";
 import { CATEGORY_LABEL, interviewService, type PracticeAnswer, type PracticeSession } from "@/services/interviewService";
 
@@ -64,7 +67,10 @@ function Room({ session: s, firstName, ai, ownVoice, films, onBegin }: { session
   const [again] = useState(() => s.questions.every((q) => isAnswered(q.id))); // nothing left to ask, so she asks them all
   const [index, setIndex] = useState(() => Math.max(0, s.questions.findIndex((q) => !isAnswered(q.id))));
   const [phase, setPhase] = useState<Phase>("ready");
-  const [line, setLine] = useState(""); // the sentence she is saying
+  // The sentence she is saying, and the whole text it is in: that can be on the card too. `before`:
+  // how many words she says before it.
+  const [line, setLine] = useState<{ text: string; before: number } | null>(null);
+  const [whole, setWhole] = useState<{ text: string; before: number } | null>(null);
   const [talks, setTalks] = useState(false);
   const [silent, setSilent] = useState(false);
   const [noVoice, setNoVoice] = useState(false);
@@ -151,6 +157,8 @@ function Room({ session: s, firstName, ai, ownVoice, films, onBegin }: { session
     talking?.stop();
     setTalks(false);
     setFilmed(false);
+    setLine(null);
+    setWhole(null);
   }, []);
   const closeEar = useCallback(() => {
     stopEar.current?.();
@@ -208,37 +216,50 @@ function Room({ session: s, firstName, ai, ownVoice, films, onBegin }: { session
 
   /** Her film of a line, where there is one: it has her own voice, so only while the rest has it too. */
   const filmFor = (line_: string) => (films && own.current.works ? filmOf(line_) : null);
-  /** Says it, with the microphone off so that she doesn't hear herself, then listens if asked to. False when cut short. */
-  const say = async (line_: string, thenListen = false) => {
-    pauseListening();
-    hush();
-    const turn = saying.current;
-    const found = filmFor(line_);
-    const shown = found && film.current ? await playFilm(film.current, found, sentences(line_), { silent: now.current.silent, onPiece: setLine }) : null;
-    if (saying.current !== turn) {
-      shown?.stop();
-      return false;
-    }
-    setFilmed(shown !== null);
-    const mine = shown ?? speak(line_, {
+  const onPiece = (text_: string, before: number) => setLine({ text: text_, before });
+  const speaks = (words_: string) =>
+    speak(words_, {
       recordings: own.current.works ? recording : undefined,
       silent: now.current.silent,
-      onPiece: setLine,
+      onPiece,
       onNoVoice: () => {
         setNoVoice(true);
         mute(true);
       },
     });
+  /** Waits until she has said it. False when something else has taken over. */
+  const heard = async (mine: Speech) => {
     speech.current = mine;
-    setTalks(true);
     await mine.done;
-    if (speech.current !== mine) return false; // something else has taken over
+    return speech.current === mine;
+  };
+  /**
+   * Says it, and first the `opening`, with the microphone off so that she doesn't hear herself. Then
+   * listens if asked to.
+   */
+  const say = async (line_: string, thenListen = false, opening = "") => {
+    pauseListening();
+    hush();
+    const turn = saying.current;
+    setTalks(true);
+    setWhole({ text: line_, before: countWords(opening) });
+    const apart = opening !== "" && filmFor(line_) !== null; // a film has only the line itself
+    if (apart && !(await heard(speaks(opening)))) return;
+    const found = filmFor(line_);
+    const shown = found && film.current ? await playFilm(film.current, found, pieces(line_), { silent: now.current.silent, onPiece }) : null;
+    if (saying.current !== turn) return shown?.stop();
+    if (shown && now.current.silent) film.current!.muted = true; // turned off while it loaded
+    setFilmed(shown !== null);
+    if (apart) setWhole({ text: line_, before: 0 });
+    if (!(await heard(shown ?? speaks(apart ? line_ : opening + line_)))) return;
     speech.current = null;
     setTalks(false);
     setFilmed(false);
+    setWhole(null);
     if (thenListen && now.current.mic) startListening();
-    return true;
   };
+  /** A text on the card. While she says it, its words come as she gets to them. */
+  const inStep = (text_: string) => (whole?.text === text_ && !silent ? <Words {...whole} speech={speech} later="text-on-surface-variant" /> : text_);
 
   /** Clears the desk for a new answer. */
   const clear = () => {
@@ -252,14 +273,12 @@ function Room({ session: s, firstName, ai, ownVoice, films, onBegin }: { session
     setPace("");
     setError(null);
   };
-  const askQuestion = (to: number, before = "") => {
+  const askQuestion = (to: number, opening = "") => {
     clear();
     setFollowUp("");
     setIndex(to);
     setPhase("answering");
-    const { text: ask } = s.questions[to]!;
-    if (before && filmFor(ask)) void say(before).then((said) => said && say(ask, true));
-    else void say(`${before}${ask}`, true);
+    void say(s.questions[to]!.text, true, opening);
   };
   const count = s.questions.filter((q) => again || !isAnswered(q.id)).length;
   const greeting =
@@ -411,7 +430,7 @@ function Room({ session: s, firstName, ai, ownVoice, films, onBegin }: { session
     };
   });
 
-  const status = talks ? "Speaking" : phase === "thinking" || askHer.isPending ? "Thinking" : listening ? "Listening" : "";
+  const status = talks ? (line ? "Speaking" : "Thinking") : phase === "thinking" || askHer.isPending ? "Thinking" : listening ? "Listening" : "";
   const live = phase !== "ready" && phase !== "finished";
 
   return (
@@ -454,9 +473,14 @@ function Room({ session: s, firstName, ai, ownVoice, films, onBegin }: { session
               {silent ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}
             </button>
           ) : null}
-          {talks && line ? (
-            <p aria-live={silent ? "polite" : "off"} className="absolute inset-x-3 bottom-3 mx-auto w-fit rounded-control bg-ink-deep/80 px-3 py-1.5 text-center text-body-md text-on-ink max-sm:text-body-sm">
-              {line}
+          {line ? (
+            <p
+              aria-live={silent ? "polite" : "off"}
+              aria-hidden={!talks}
+              // Not before her first word, and a moment longer than her last.
+              className={cn("absolute inset-x-3 bottom-3 mx-auto w-fit rounded-control bg-ink-deep/80 px-3 py-1.5 text-center text-body-md text-on-ink has-[>span:first-child:empty]:invisible max-sm:text-body-sm", !talks && "opacity-0 transition-opacity delay-1000")}
+            >
+              {talks && !silent ? <Words {...line} speech={speech} later="opacity-0" /> : line.text}
             </p>
           ) : null}
         </section>
@@ -482,18 +506,18 @@ function Room({ session: s, firstName, ai, ownVoice, films, onBegin }: { session
                   Question {index + 1} of {s.questions.length} · {CATEGORY_LABEL[question.category]}
                 </p>
                 <h2 data-start={phase === "reviewed" || followUp ? undefined : true} tabIndex={-1} className="mt-1 scroll-mt-20 font-display text-headline-sm text-on-surface focus:outline-none">
-                  {question.text}
+                  {inStep(question.text)}
                 </h2>
                 {followUp ? (
                   <p data-start={phase === "reviewed" ? undefined : true} tabIndex={-1} className="mt-2 scroll-mt-20 rounded-control bg-surface-container-low p-3 text-body-md text-on-surface focus:outline-none">
-                    Follow-up: {followUp}
+                    Follow-up: {inStep(followUp)}
                   </p>
                 ) : null}
                 {noVoice ? <p className="mt-2 text-body-sm text-on-surface-variant">This browser has no voice for {HER}, so her words appear on the video.</p> : null}
                 {asked ? (
                   <div data-reply role={silent ? "status" : undefined} className="interview-desk mt-3 rounded-control border border-primary-fixed-dim bg-primary-fixed/30 p-3">
                     <p className="text-body-sm text-on-surface-variant">You asked: {asked.said}</p>
-                    <p className="mt-1 whitespace-pre-line text-body-md text-on-surface">{asked.reply}</p>
+                    <p className="mt-1 whitespace-pre-line text-body-md text-on-surface">{inStep(asked.reply)}</p>
                     {ai ? <p className="mt-2 text-body-sm text-on-surface-variant">A sample is a starting point. Say only what is true for you.</p> : null}
                     {asked.check.length ? <p className="mt-1 flex items-start gap-2 text-body-sm text-on-surface"><ProofIcon state="missing" className="mt-0.5 w-6" />Not from your resume: {asked.check.join(", ")}.</p> : null}
                   </div>
@@ -674,8 +698,6 @@ function AskBox({ pending, onAsk }: { pending: boolean; onAsk: (said: string) =>
     </Card>
   );
 }
-
-const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /** How long and how fast someone spoke, once there is enough of it to tell. */
 function paceOf(words: number, seconds: number): string {

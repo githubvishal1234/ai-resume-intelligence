@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { levelFor, phrasesIn, tighten } from "./recorded";
+import { levelFor, phrasesIn, stretch, tighten } from "./recorded";
 import { speak } from "./speech";
+import { SLOWER } from "./words";
 
 const RATE = 1_000;
 /** Sound and silence by turns, in milliseconds, beginning with silence. */
@@ -23,11 +24,27 @@ describe("tighten", () => {
     const rests = phrases.slice(1).map(([from], i) => from - phrases[i]![1]);
     expect(rests).toHaveLength(2);
     for (const rest of rests) expect(rest).toBeGreaterThan(140);
-    for (const rest of rests) expect(rest).toBeLessThanOrEqual(181);
+    for (const rest of rests) expect(rest).toBeLessThanOrEqual(211);
     const loud = (all: Float32Array) => all.reduce((n, v) => n + (Math.abs(v) > 0.4 ? 1 : 0), 0);
     expect(loud(samples)).toBe(1_500);
     expect(phrases[0]![0]).toBe(0);
     expect(tighten(recordingWith(300), RATE).phrases).toEqual([]);
+  });
+});
+
+describe("stretch", () => {
+  it("makes a sound longer, and not lower, softer or louder", () => {
+    const rate = 8_000;
+    const tone = Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 200 * i) / rate));
+    const slow = stretch(tone, rate, 1.2);
+    expect(slow).toHaveLength(9_600);
+    const waves = slow.reduce((n, v, i) => n + (i && slow[i - 1]! < 0 && v >= 0 ? 1 : 0), 0);
+    expect(Math.abs(waves - 240)).toBeLessThanOrEqual(3); // 200 a second, as before
+    for (let from = 100; from + 400 < slow.length; from += 400) {
+      const part = slow.subarray(from, from + 400);
+      expect(Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / 400)).toBeCloseTo(0.354, 1);
+    }
+    expect(stretch(new Float32Array(0), rate, 1.2)).toHaveLength(0);
   });
 });
 
@@ -44,11 +61,12 @@ describe("levelFor", () => {
 
 describe("speak with recordings", () => {
   const played: number[] = [];
+  const lengths: number[] = [];
   const stop = vi.fn();
   const browser: string[] = [];
   beforeEach(() => {
     vi.useFakeTimers();
-    played.length = browser.length = 0;
+    played.length = lengths.length = browser.length = 0;
     stop.mockClear();
     vi.stubGlobal("AudioContext", class {
       state = "running";
@@ -56,7 +74,10 @@ describe("speak with recordings", () => {
       get currentTime() { return performance.now() / 1000; }
       resume = () => Promise.resolve();
       decodeAudioData = (sound: ArrayBuffer) => Promise.resolve({ sampleRate: RATE, getChannelData: () => new Float32Array(sound) });
-      createBuffer = (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
+      createBuffer = (_: number, length: number) => {
+        lengths.push(length);
+        return { getChannelData: () => new Float32Array(length) };
+      };
       node = (): object => ({ connect: (to: unknown) => to, frequency: {}, gain: {}, Q: {}, threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} });
       createGain = this.node;
       createBiquadFilter = this.node;
@@ -94,17 +115,24 @@ describe("speak with recordings", () => {
     expect(shown).toEqual(["In 5 days, you said."]);
     const [first, comma] = speech.beats();
     const heard = played[0]! - began; // she has two phrases in both, so her lips follow each
-    await vi.advanceTimersByTimeAsync(heard + 900 - 100);
+    await vi.advanceTimersByTimeAsync(heard + 900 * SLOWER - 100);
     expect(speech.in(0)! / first!.to).toBeCloseTo(1, 1);
     expect(speech.in(150)).toBeGreaterThan(comma!.from);
     expect(speech.in(150)).toBeLessThan(comma!.to);
+    expect(speech.said()).toBeGreaterThan(1); // of five words, where in a sentence is for wordTimes.test.ts
+    expect(speech.said()).toBeLessThan(5);
+    await vi.advanceTimersByTimeAsync(1_300 * SLOWER);
+    expect(speech.said()).toBe(5); // and not one of the next sentence
     await vi.advanceTimersByTimeAsync(10_000);
     await speech.done;
     expect(shown).toEqual(["In 5 days, you said.", "Then what happened next?"]);
-    expect(played[1]! - played[0]!).toBeGreaterThan(2_080 + 100); // the first, with a shorter rest in it, and a breath
-    expect(played[1]! - played[0]!).toBeLessThan(2_080 + 400);
+    expect(lengths[0]! / RATE).toBeCloseTo(2.19 * 1.2, 1); // slower than it was recorded
+    const long = (900 + 210 + 1_000) * SLOWER; // the first, with a shorter rest in it
+    expect(played[1]! - played[0]!).toBeGreaterThan(long + 100); // and a breath
+    expect(played[1]! - played[0]!).toBeLessThan(long + 450);
     expect(browser).toEqual([]);
     expect(speech.in(0)).toBeNull();
+    expect(speech.said()).toBe(9);
   });
 
   it("goes on in the browser's voice from the first sentence that has no recording", async () => {
@@ -125,7 +153,7 @@ describe("speak with recordings", () => {
     expect(played).toEqual([]);
     await vi.advanceTimersByTimeAsync(10_000);
     await speech.done;
-    expect(played[1]! - played[0]!).toBeLessThan(500 + 400); // the short one, and a normal rest
+    expect(played[1]! - played[0]!).toBeLessThan(500 * SLOWER + 450); // the short one, and a normal rest
   });
 
   it("stops at once, and asks for nothing more", async () => {

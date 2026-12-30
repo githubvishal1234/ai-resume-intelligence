@@ -4,6 +4,7 @@ import { ProofText } from "@/components/brand/Proof";
 import { FilmLayer } from "@/components/interview/FilmLayer";
 import { filmOf, playFilm } from "@/components/interview/films";
 import { Interviewer, INTERVIEWER } from "@/components/interview/Interviewer";
+import { Words } from "@/components/interview/Words";
 import { ButtonLink } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import type { Speech } from "@/lib/speech";
@@ -16,7 +17,7 @@ export function MeetAnanya({ start }: { start: string }) {
   const [at, setAt] = useState(0);
   const [met, setMet] = useState(false); // her clips load only once someone talks to her
   const [talks, setTalks] = useState(false);
-  const [line, setLine] = useState("");
+  const [line, setLine] = useState<{ text: string; before: number } | null>(null); // what she is saying, after so many words
   const [trouble, setTrouble] = useState("");
   const speech = useRef<Speech | null>(null);
   const turn = useRef(0);
@@ -36,6 +37,7 @@ export function MeetAnanya({ start }: { start: string }) {
     const mine = ++turn.current;
     speech.current?.stop();
     setFilmed(false);
+    setLine(null);
     setMet(true);
     setTalks(true);
     setTrouble("");
@@ -47,9 +49,9 @@ export function MeetAnanya({ start }: { start: string }) {
       setTrouble("Her voice did not load. Check your connection, then open this page again.");
       return;
     }
-    const onPiece = (piece: string) => void (turn.current === mine && setLine(piece));
+    const onPiece = (piece: string, before: number) => void (turn.current === mine && setLine({ text: piece, before }));
     const found = filmOf(text);
-    const shown = found && film.current ? await playFilm(film.current, found, voice.sentences(text), { onPiece }) : null;
+    const shown = found && film.current ? await playFilm(film.current, found, voice.pieces(text), { onPiece }) : null;
     if (turn.current !== mine) return shown?.stop();
     setFilmed(shown !== null);
     speech.current = shown ?? voice.speak(text, {
@@ -61,14 +63,13 @@ export function MeetAnanya({ start }: { start: string }) {
     if (turn.current !== mine) return;
     setFilmed(false);
     setTalks(false);
-    setLine("");
   };
   const hush = () => {
     turn.current++;
     speech.current?.stop();
     setFilmed(false);
     setTalks(false);
-    setLine("");
+    setLine(null);
   };
 
   return (
@@ -93,7 +94,9 @@ export function MeetAnanya({ start }: { start: string }) {
             <FilmLayer film={film} shows={filmed} />
             <p className="absolute left-3 top-3 rounded-full bg-ink-deep/75 px-3 py-1 text-label-sm font-semibold text-on-ink">{HER}, AI {INTERVIEWER.role}</p>
             {/* Read out only when she has no voice, so nobody hears the words twice. */}
-            <p aria-live={trouble ? "polite" : "off"} className={cn("absolute inset-x-3 bottom-3 mx-auto w-fit max-w-full rounded-control bg-ink-deep/80 px-4 py-2 text-center text-body-lg text-on-ink", !line && "sr-only")}>{line}</p>
+            <p aria-live={trouble ? "polite" : "off"} aria-hidden={line !== null && !talks} className={cn("absolute inset-x-3 bottom-3 mx-auto w-fit max-w-full rounded-control bg-ink-deep/80 px-4 py-2 text-center text-body-lg text-on-ink has-[>span:first-child:empty]:invisible", !line && "sr-only", !talks && "opacity-0 transition-opacity delay-1000")}>
+              {line && talks && !trouble ? <Words {...line} speech={speech} later="opacity-0" /> : line?.text}
+            </p>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
             <button type="button" onClick={() => (talks ? hush() : void say(s.ask))} className="inline-flex h-12 min-w-44 items-center justify-center gap-2 rounded-control bg-primary px-5 text-body-lg font-semibold text-on-primary hover:bg-primary-hover">

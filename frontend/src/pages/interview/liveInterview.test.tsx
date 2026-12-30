@@ -10,17 +10,18 @@ const { said, given, mic, voice } = vi.hoisted(() => ({
   said: [] as string[],
   given: [] as (((sentence: string) => Promise<ArrayBuffer>) | undefined)[],
   mic: { words: null as ((w: string) => void) | null, hearing: null as ((w: string) => void) | null },
-  voice: { done: Promise.resolve() },
+  voice: { done: Promise.resolve(), said: 0, piece: null as ((text: string, before: number) => void) | null },
 }));
 const { filmOf } = vi.hoisted(() => ({ filmOf: vi.fn((_: string): { url: string; starts: number[] } | null => null) })); // this PC may have films, GitHub has none
 vi.mock("@/components/interview/films", async (original) => ({ ...(await original<typeof import("@/components/interview/films")>()), filmOf }));
 vi.mock("@/lib/speech", async (original) => ({
   ...(await original<typeof import("@/lib/speech")>()),
   canListen: () => true,
-  speak: (text: string, { recordings }: { recordings?: (sentence: string) => Promise<ArrayBuffer> }) => {
+  speak: (text: string, { recordings, onPiece }: { recordings?: (sentence: string) => Promise<ArrayBuffer>; onPiece: (text: string, before: number) => void }) => {
     said.push(text);
     given.push(recordings);
-    return { done: voice.done, stop: () => undefined };
+    voice.piece = onPiece;
+    return { done: voice.done, stop: () => undefined, said: () => voice.said };
   },
   listen: ({ onWords, onHearing }: { onWords: (w: string) => void; onHearing: (w: string) => void }) => {
     mic.words = onWords;
@@ -51,6 +52,7 @@ beforeEach(() => {
   said.length = 0;
   mic.words = null;
   voice.done = Promise.resolve();
+  voice.said = 0;
 });
 
 describe("Interview with Ananya", () => {
@@ -187,6 +189,31 @@ describe("Interview with Ananya", () => {
     await userEvent.click(screen.getByRole("button", { name: "Start interview" }));
     expect(await screen.findByRole("button", { name: "Use microphone" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Answer now" })).not.toBeInTheDocument();
+  });
+
+  it("shows her words as she gets to them, on the picture and in the question", async () => {
+    let finish = () => undefined as void;
+    voice.done = new Promise((resolve) => (finish = resolve));
+    mockApi([{ path: "/auth/me", body: SESSION }, { path: url, body: ROOM }]);
+    renderApp(`${url}/live`);
+    await userEvent.click(await screen.findByRole("button", { name: "Start interview" }));
+    const heading = await screen.findByRole("heading", { name: Q1.text }); // all of it, for a screen reader
+    const [now, later] = heading.querySelectorAll("span");
+    expect([now!.textContent, later!.textContent]).toEqual(["", Q1.text]); // she is still greeting
+    expect(screen.queryByText("Speaking")).not.toBeInTheDocument(); // nothing is heard yet
+
+    const before = said[0]!.split(" ").length - 5;
+    act(() => voice.piece!(Q1.text, before));
+    voice.said = before + 3;
+    await waitFor(() => expect(now).toHaveTextContent("How have you"));
+    expect(later).toHaveTextContent("used PostgreSQL?");
+    expect(screen.getByText("Speaking")).toBeInTheDocument();
+    const caption = await screen.findByText("How have you", { selector: "p > span" });
+    expect(caption.nextSibling).toHaveClass("opacity-0");
+
+    await act(async () => finish());
+    expect(heading.querySelector("span")).toBeNull();
+    expect(heading).toHaveTextContent(Q1.text);
   });
 
   it("keeps the speaking pace right when she is asked something part-way", async () => {
