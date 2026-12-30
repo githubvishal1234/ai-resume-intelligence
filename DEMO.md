@@ -11,6 +11,29 @@
 4. Sign in with your demo account and run the whole flow once. This also warms up the AI provider.
 5. Keep these ready: a resume PDF or DOCX, and one real job description copied from a posting.
 
+   If you need a description for **Job Analyzer → Paste**, run this in a Python shell.
+   It reads a free US sample from The [Jobs API](https://thejobsapi.com/) without a key.
+   The 500 jobs refresh daily at midnight UTC. Copy the printed posting into the form.
+   This step is independent of the JSearch setup for Find Jobs.
+
+   ```python
+   import json
+   from urllib.request import urlopen
+
+   with urlopen("https://api.thejobsapi.com/v1/demo/jobs?limit=10", timeout=10) as response:
+       jobs = json.load(response)["jobs"]
+
+   for job in jobs:
+       description = job.get("description_text")
+       if description:
+           text = f"{job['title']}\n{job['organization']}\n{description}"
+           if 50 <= len(text) <= 50_000:
+               print(text)
+               break
+   else:
+       print("No suitable sample today.")
+   ```
+
 ## Demo accounts (local database only)
 
 All use the project's test password: the `PASSWORD` value in `frontend/e2e/helpers.ts`.
