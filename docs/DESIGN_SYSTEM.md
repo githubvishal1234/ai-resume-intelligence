@@ -86,7 +86,7 @@ product page.
   has nothing to say about. With reduced motion none of this runs.
 - **Ananya** (`components/interview/Interviewer.tsx`): the practice interviewer, two clips of a
   generated person (`assets/interviewer/CREDITS.md`), one talking and one listening. She is always
-  labelled as AI. What she says also shows as subtitles, every answer can be typed, and reduced
+  labelled as AI. What she says also shows as subtitles, word by word with her voice, every answer can be typed, and reduced
   motion shows her portrait instead of the clips. Her own voice (`voice/README.md`) is the one of
   the clip she was made with. Without it the browser speaks, in a voice chosen to match
   her: Indian, and a woman's in her thirties (`FITS` in `lib/speech.ts`). Chrome has the best one.
@@ -95,7 +95,7 @@ product page.
   her lips rest when her voice does and stop when it stops (`components/interview/footage.ts`). The
   page can't hear a browser's voice, so `lib/phrases.ts` goes by how long each phrase is to say, measured in
   Chrome. The lines that never change were timed one by one (`lib/heard.ts`; time them again when
-  they change), and Edge tells which word she is at.
+  they change, at rate 1), and Edge tells which word she is at.
   Steady comes first: the clip keeps a speed for 0.4 seconds at least, never slower than 0.6, because
   following her voice more closely looked as if she was stuck. When a sentence is late she looks on in
   the listening clip. In her own voice each sentence is a recording, whose real pauses are used (`lib/recorded.ts`), and is

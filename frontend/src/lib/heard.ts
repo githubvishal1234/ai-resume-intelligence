@@ -1,6 +1,6 @@
 /**
  * How long her Chrome voice takes for the sentences that are always the same, in milliseconds,
- * measured on 2026-12-28: the home page's, and the HR and behavioral questions with their tips
+ * measured on 2026-12-28 at rate 1 and pitch 0.65 (speech.ts makes them SLOWER times as long): the home page's, and the HR and behavioral questions with their tips
  * (backend/app/interview/questions.py). With these, her phrases end within 0.12 seconds of the
  * clip's nine times in ten. A sentence that has changed is not found, and is guessed (phrases.ts).
  */

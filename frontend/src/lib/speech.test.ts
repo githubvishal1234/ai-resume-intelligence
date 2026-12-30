@@ -183,7 +183,7 @@ describe("speak in Chrome or Edge", () => {
 });
 
 describe("her clock", () => {
-  type Said = { text: string; onstart: () => void; onboundary: (e: { charIndex: number }) => void; onend: () => void };
+  type Said = { text: string; rate: number; onerror: () => void; onstart: () => void; onboundary: (e: { charIndex: number }) => void; onend: () => void };
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(readonly text: string) {} });
@@ -203,16 +203,19 @@ describe("her clock", () => {
     const { speech, said } = await start("Google हिन्दी", "hi-IN", "Good. Now the next one.");
     expect(speech.beats().map((beat) => beat.talks)).toEqual([true, false, true, false]);
     expect(speech.in(0)).toBeNull();
+    expect(said[0]!.rate).toBe(0.86); // this one then takes 1.2 times as long
     said[0]!.onstart();
     await vi.advanceTimersByTimeAsync(100);
     expect(speech.in(0)).toBeNull(); // she has not been heard yet
     await vi.advanceTimersByTimeAsync(405);
     expect(speech.in(0)).toBeCloseTo(400, -1);
     expect(speech.in(300)).toBeCloseTo(700, -1);
+    expect(speech.said()).toBe(1); // of "Good. Now the next one."
     expect(speech.in(60_000)).toBeCloseTo(speech.beats().at(-1)!.to); // no further than the end
     said[0]!.onend();
     await speech.done;
     expect(speech.in(0)).toBeNull();
+    expect(speech.said()).toBe(5);
   });
 
   it("waits at the end of what she says in one go until the next is heard", async () => {
@@ -242,6 +245,40 @@ describe("her clock", () => {
     await vi.advanceTimersByTimeAsync(50);
     said[0]!.onboundary({ charIndex: 6 });
     expect(speech.in(0)).toBeCloseTo(speech.beats()[2]!.from); // at "now"
+    expect(speech.said()).toBe(2);
+    speech.stop();
+  });
+
+  it("takes 1.2 times as long as this voice did when it was timed", async () => {
+    const { speech } = await start("Google हिन्दी", "hi-IN", "What is your biggest weakness?");
+    expect(speech.beats()[0]!.to).toBeCloseTo(1_480 * 1.2);
+    speech.stop();
+  });
+
+  it("begins its words again when the voice fails and tries again, and leaves the rest to the voice", async () => {
+    const one = "This sentence is rather long, because Edge can say only so much of a text in one go before it stops.";
+    const { speech, said } = await start("Microsoft Heera - English (India)", "en-IN", `${one} ${one}`);
+    said[0]!.onstart();
+    said[0]!.onboundary({ charIndex: one.indexOf("sentence") });
+    expect(speech.said()).toBe(2);
+    said[0]!.onerror();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(speech.said()).toBe(0);
+    said[1]!.onstart();
+    said[1]!.onerror(); // now her words are there to be read, but not the next sentence
+    await vi.advanceTimersByTimeAsync(100);
+    expect(speech.said()).toBe(21);
+    speech.stop();
+  });
+
+  it("counts the words as they are written, however many she says for them", async () => {
+    const { speech, said } = await start("Microsoft ಸಪ್ನಾ Online (Natural) - Kannada (India)", "kn-IN", "With 99.95% uptime for 2M users.");
+    expect(said[0]!.text).toBe("With ninety nine point nine five percent uptime for two million users.");
+    said[0]!.onstart();
+    for (const [word, count] of [["ninety", 2], ["percent", 2], ["uptime", 3], ["two", 5], ["million", 5], ["users", 6]] as const) {
+      said[0]!.onboundary({ charIndex: said[0]!.text.indexOf(word) });
+      expect(speech.said(), word).toBe(count);
+    }
     speech.stop();
   });
 
@@ -249,6 +286,7 @@ describe("her clock", () => {
     const speech = speak("One. Two.", { silent: true });
     await vi.advanceTimersByTimeAsync(700);
     expect(speech.in(0)).toBe(speech.beats()[2]!.from); // waits for the next subtitle
+    expect(speech.said()).toBe(2); // nothing is heard, so nobody has to wait for the words
     await vi.advanceTimersByTimeAsync(2_000);
     await speech.done;
     expect(speech.in(0)).toBeNull();

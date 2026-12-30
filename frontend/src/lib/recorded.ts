@@ -1,20 +1,26 @@
 /** Plays Ananya's own voice: one recording for each sentence, made by our server or kept with the page. */
 
+import { SLOWER } from "./words";
+import { wordTimes } from "./wordTimes";
+
 /** Gives the recording of a sentence, or fails when there is none. */
 export type Recordings = (sentence: string) => Promise<ArrayBuffer>;
 
 export type Recording = {
   /** When each phrase in it is heard, in milliseconds from the first sound. */
   phrases: [from: number, to: number][];
+  /** When each word begins. */
+  words: number[];
   /** Plays it once the one before is over, and a rest after that. Tells in how many milliseconds it is heard. */
   play: (rest: number) => number;
 };
 
-export type Player = { load: (sound: ArrayBuffer) => Promise<Recording>; stop: () => void };
+/** `words`: what is said in it, as it is written. */
+export type Player = { load: (sound: ArrayBuffer, words: string[]) => Promise<Recording>; stop: () => void };
 
 const FRAME = 0.01; // seconds
 const SHORTEST_REST = 150; // milliseconds: less is a part of speaking
-const LONGEST_REST = 180; // milliseconds: the model rests up to half a second at a comma, which sounds halting
+const LONGEST_REST = 210; // milliseconds, before it is slowed: the model rests up to 0.7 s, which sounds halting
 
 /** Where there is sound, by phrase, in milliseconds. */
 export function phrasesIn(samples: Float32Array, rate: number): [number, number][] {
@@ -55,6 +61,45 @@ export function tighten(samples: Float32Array, rate: number): { samples: Float32
     part.forEach((v, n) => out.push(v * Math.min(1, i ? n / fade : 1, (part.length - 1 - n) / fade)));
   });
   return { samples: Float32Array.from(out), phrases };
+}
+
+/** The same sound at the same pitch, so many times as long: short pieces that overlap, each from where it fits best. */
+export function stretch(sound: Float32Array, rate: number, by: number): Float32Array {
+  const half = Math.round(rate * 0.015);
+  const reach = Math.round(rate * 0.008); // more than one wave of her voice
+  const zero = half + reach; // silence around it, so that no piece runs out of it
+  const x = new Float32Array(sound.length + 2 * zero + 2 * half);
+  x.set(sound, zero);
+  const out = new Float32Array(Math.round(sound.length * by));
+  out.set(sound.subarray(0, half));
+  let next = zero + half; // what would follow by itself
+  const fit = (from: number) => {
+    let dot = 0;
+    let sum = 1e-9;
+    for (let i = 0; i < half; i += 4) {
+      dot += x[from + i]! * x[next + i]!;
+      sum += x[from + i]! ** 2;
+    }
+    return dot / Math.sqrt(sum);
+  };
+  for (let to = half; to < out.length; to += half) {
+    let best = zero + Math.round(to / by);
+    let top = fit(best);
+    const look = (around: number, far: number, step: number) => {
+      for (let from = around - far; from <= around + far; from += step) {
+        const fits = fit(from);
+        if (fits > top) [top, best] = [fits, from];
+      }
+    };
+    look(best, reach, 4);
+    look(best, 3, 1);
+    for (let i = 0; i < half && to + i < out.length; i++) {
+      const part = 0.5 - 0.5 * Math.cos((Math.PI * (i + 0.5)) / half);
+      out[to + i] = x[next + i]! * (1 - part) + x[best + i]! * part;
+    }
+    next = best + half;
+  }
+  return out;
 }
 
 const LOUDNESS = 0.1; // of the parts with sound: the model makes one sentence twice as loud as the next
@@ -111,9 +156,12 @@ export function player(): Player | null {
   let source: AudioBufferSourceNode | null = null;
   let free = 0; // when the last one is over
   return {
-    load: async (sound) => {
+    load: async (sound, written) => {
       const whole = await audio.decodeAudioData(sound);
-      const { samples, phrases } = tighten(whole.getChannelData(0), whole.sampleRate);
+      const tight = tighten(whole.getChannelData(0), whole.sampleRate);
+      const samples = stretch(tight.samples, whole.sampleRate, SLOWER);
+      const phrases = tight.phrases.map(([from, to]): [number, number] => [from * SLOWER, to * SLOWER]);
+      const words = wordTimes(written, tight.phrases, tight.samples, whole.sampleRate).map((ms) => ms * SLOWER);
       const end = phrases.at(-1)?.[1];
       if (end === undefined) throw new Error("silent");
       const buffer = audio.createBuffer(1, samples.length, whole.sampleRate);
@@ -126,6 +174,7 @@ export function player(): Player | null {
       for (let i = 0; i < 50 && audio.currentTime === currentTime; i++) await new Promise((go) => setTimeout(go, 20));
       return {
         phrases,
+        words,
         play: (rest) => {
           const at = Math.max(audio.currentTime + 0.02, free && free + rest / 1000);
           source = audio.createBufferSource();
